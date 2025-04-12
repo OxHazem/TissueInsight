@@ -631,22 +631,22 @@ def general_data_page():
 def explore_data_page():
     st.title("🔬 Explore Data")
     st.markdown("Interactively explore gene expression features and cancer labels in brain tissue.")
-    st.header("🧬 Slide Distribution: Cancerous vs. Healthy in Brain Slides ")
+    # st.header("🧬 Slide Distribution: Cancerous vs. Healthy in Brain Slides ")
 
-    try:
-        # Get the counts
-        slide_counts = get_slide_distribution()
+    # try:
+    #     # Get the counts
+    #     slide_counts = get_slide_distribution()
 
-        # Plot
-        fig, ax = plt.subplots(figsize=(6, 4))
-        sns.barplot(x="Category", y="Count", data=slide_counts, palette=["red", "green"], ax=ax)
-        ax.set_title("Number of Downloaded Brain Slides for Cancerous and Healthy Tissues")
-        ax.set_ylabel("Number of Slides")
+    #     # Plot
+    #     fig, ax = plt.subplots(figsize=(6, 4))
+    #     sns.barplot(x="Category", y="Count", data=slide_counts, palette=["red", "green"], ax=ax)
+    #     ax.set_title("Number of Downloaded Brain Slides for Cancerous and Healthy Tissues")
+    #     ax.set_ylabel("Number of Slides")
 
-        st.pyplot(fig)
+    #     st.pyplot(fig)
 
-    except Exception as e:
-        st.error(f"❌ Error: {e}")
+    # except Exception as e:
+    #     st.error(f"❌ Error: {e}")
     
     st.header("📊 Gene Expression Distribution in Brain")
 
