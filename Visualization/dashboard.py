@@ -15,6 +15,20 @@ import math
 from matplotlib import cm
 import plotly.graph_objects as go
 
+# Import your function
+from geneVisualization import (
+    plot_gene_expression_comparison,
+    plot_gene_expression_comparison2,
+    get_slide_distribution,
+    plot_expression_histogram,
+    plot_gene_presence_distribution,
+    gene_category,
+    expression_less_than_5_greater_than_5,
+    top_10_high_expression,
+    top_20_highly_active_genes,
+    low_active_genes_analysis
+)
+
 # Load data
 @st.cache_data
 def load_data():
@@ -539,12 +553,6 @@ def statistical_page():
     outliers = data[(data > data.quantile(0.99)).any(axis=1)]
     st.write(outliers)
 
-
-
-def explore_data_page():
-    st.title("🔬 Explore Data")
-    st.markdown("Interactively explore gene expression features and cancer labels.")
-
 def general_data_page():
     st.title("📊 General Data Analysis")
     st.markdown("Explore overall patterns in the gene expression dataset. This page provides insights into the distribution and activity of genes across tissues and cancer types.")
@@ -619,6 +627,291 @@ def general_data_page():
     except Exception as e:
         st.error(f"Error generating cancerous vs non-cancerous distribution: {e}")
     
+
+def explore_data_page():
+    st.title("🔬 Explore Data")
+    st.markdown("Interactively explore gene expression features and cancer labels in brain tissue.")
+    st.header("🧬 Slide Distribution: Cancerous vs. Healthy in Brain Slides ")
+
+    try:
+        # Get the counts
+        slide_counts = get_slide_distribution()
+
+        # Plot
+        fig, ax = plt.subplots(figsize=(6, 4))
+        sns.barplot(x="Category", y="Count", data=slide_counts, palette=["red", "green"], ax=ax)
+        ax.set_title("Number of Downloaded Brain Slides for Cancerous and Healthy Tissues")
+        ax.set_ylabel("Number of Slides")
+
+        st.pyplot(fig)
+
+    except Exception as e:
+        st.error(f"❌ Error: {e}")
+    
+    st.header("📊 Gene Expression Distribution in Brain")
+
+    try:
+        fig = plot_expression_histogram()
+        st.pyplot(fig)
+    except Exception as e:
+        st.error(f"❌ Failed to load expression histogram: {e}")
+        
+    st.subheader("📊 Gene Presence Distribution")
+
+    # Get the figure from the function
+    fig = plot_gene_presence_distribution()
+
+    # Display the figure in Streamlit
+    st.plotly_chart(fig)
+    with st.expander("ℹ️ View Detailed Description"):
+        st.markdown("""
+                        ### Description of the Data:
+                        - **Low Presence**: This represents genes that are detected in less than or equal to 10% of the slides. We have applied an expression threshold of **0.01**, and genes with values below this threshold were excluded from the analysis.
+                        
+                        - **High Presence**: This represents genes that are detected in more than 10% of the slides.
+
+                        #### Filtering Low-Presence Genes Based on Expression Threshold:
+                        We dropped genes that had an expression value of less than **0.01** and didn't appear in **at least 90% of the total slides** (both **Healthy** and **Cancerous** tissues). These genes were considered of low presence and were excluded from the analysis, as they are unlikely to help differentiate between cancerous and healthy tissues.
+
+                        By removing these low presence genes, we ensure that the analysis focuses on genes that are more likely to provide valuable insights into the differences between cancerous and healthy tissues.
+                        """)
+
+    st.markdown("---")
+
+        
+    st.header("🧬 Categorized Gene Expression")
+    
+    fig, high_count, mod_count, low_count, total = gene_category()
+    st.pyplot(fig, use_container_width=True)
+
+    with st.expander("ℹ️ View Detailed Description"):
+        st.markdown("""
+                        ### 📊 Gene Category Breakdown
+
+                        This visualization categorizes genes into three levels based on their expression in cancerous tissues compared to healthy tissues:
+
+                        - **Highly Active Genes**:  
+                        Genes with at least **2× higher expression** in cancerous tissues than in healthy tissues, and with expression levels above 1.0 in cancerous tissues.
+                        
+                        - **Moderately Changed Genes**:  
+                        Genes with **fold-change between 1 and 2**, indicating increased expression in cancerous tissues but less dramatic than highly active ones.
+                        
+                        - **Low Change Genes**:  
+                        Genes with **similar or lower expression in cancerous tissues** compared to healthy ones.
+
+                        🔍 Genes with minimal differences or low presence were filtered out to focus the analysis on biologically significant markers.
+                        """)
+
+                        # Show small summary table
+        summary_df = pd.DataFrame({
+                    "Category": ["Highly Active", "Moderately Changed", "Low Change"],
+                    "Gene Count": [high_count, mod_count, low_count],
+                    "Percentage": [f"{high_count/total:.1%}", f"{mod_count/total:.1%}", f"{low_count/total:.1%}"]
+                        })
+        st.markdown("### 📝 Gene Expression Count Summary")
+        st.dataframe(summary_df)
+
+
+    st.markdown("---")
+        
+    # Add a header for the gene expression category visualization
+    st.header("🧬 Gene Expression Visualization")
+  # Second figure: Genes with Expression Less Than 5 and Greater Than 5
+    fig2 = expression_less_than_5_greater_than_5()
+    st.plotly_chart(fig2, use_container_width=True)
+    
+    with st.expander("ℹ️ View Detailed Description for Genes with Expression Less Than 5 and Greater Than 5"):
+        st.markdown("""
+            ### 📊 Genes with Expression Greater Than 5 and Less Than 5
+
+            This plot categorizes genes based on whether their expression levels are greater than 5 or less than 5. This distinction can help identify genes that are highly expressed in certain tissues or conditions compared to those that are minimally expressed.
+
+            - **Expression Greater Than 5**:  
+            Genes with an expression level above 5, indicating strong activity or potential relevance to the condition being studied.
+            
+            - **Expression Less Than 5**:  
+            Genes with expression levels below 5, potentially representing genes with minimal activity in the studied tissues.
+
+            This visualization can highlight which genes are more actively involved in the biological processes and may have a stronger impact on the phenotype or condition under investigation.
+
+        """)
+    st.markdown("---")
+    st.header(" 📈 Highly Active Genes Analysis")
+    st.subheader("ℹ️ These genes exhibit the greatest differences in expression between cancerous and healthy tissues. Their high activity makes them potential biomarkers for cancer.")
+
+    # First figure: Top 10 Genes with Highest Expression Range
+    fig1 = top_10_high_expression()
+    st.pyplot(fig1, use_container_width=True)
+
+    with st.expander("ℹ️ View Detailed Description for Top 10 Genes"):
+        st.markdown("""
+            ### 📊 Top 10 Genes with the Highest Expression Range
+
+            This plot shows the top 10 genes with the highest variation in expression between different tissue samples. These genes have the largest difference in their expression levels across various slides or samples, and therefore may play a significant role in distinguishing different tissue types or conditions.
+
+            - **Expression Range**:  
+            This is the difference between the maximum and minimum expression values for each gene across all samples.
+            
+            The genes shown here may indicate potential biomarkers for disease progression or treatment responses.
+
+        """)
+
+  
+    st.subheader("ℹ️This chart highlights the top 20 genes showing the most significant variation in expression levels, with potential implications for cancer research.")
+
+    # Define the base directory using os.path.join()
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+
+    # Load the final highly active genes file
+    final_highly_active_genes = pd.read_csv(os.path.join(output_dir, "highly_active_genes.csv"))
+    fig = top_20_highly_active_genes(final_highly_active_genes)
+
+# Display the figure in the dashboard
+    st.plotly_chart(fig, use_container_width=True)
+    with st.expander("ℹ️ View Detailed Description "):
+            st.markdown("""
+                ### 🔬 Top 20 Highly Active Genes
+                This chart visualizes the top 20 highly active genes based on their expression difference between cancerous 
+                and healthy tissues. Genes with a higher expression difference are considered more significant in the 
+                context of cancer development. The chart allows us to pinpoint genes that are highly expressed in cancerous 
+                tissues, which may play a key role in cancer progression.
+            """)
+    st.markdown("---")
+    # Streamlit Header and Description
+    st.header("📉 Low Active Genes Analysis")
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+    
+    # Call the low_active_genes_analysis function
+    fig_low_active = low_active_genes_analysis(output_dir)
+
+    # Display the visualization
+    st.plotly_chart(fig_low_active, use_container_width=True)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+        st.markdown("""
+        ### 🔬 Low Active Genes with Expression Difference <= 5
+        This visualization displays the **top 20 low active genes** showing minimal differences in expression between cancerous and healthy tissues. These genes exhibit an **Expression Difference less than or equal to 5**, indicating that their activity levels are lower and may not be significant biomarkers for cancer.
+
+        Low active genes may still play important roles in tissue maintenance and other biological processes, but they show limited variation in expression when compared to the highly active genes.
+        """)
+    st.markdown("---")
+    # Add a header for the section
+    st.header("🧬 Unusual Healthy Genes Expression ")
+ 
+    # Load the healthy gene expression file
+    healthy_file = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gen_exp_avg/healthy_per_slide_gene_expression.csv")
+    healthy_df = pd.read_csv(healthy_file)
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+
+    # Load the final highly active genes file
+    final_highly_active_genes = pd.read_csv(f"{output_dir}/highly_active_genes.csv")
+
+    # Filter out genes with Expression_Difference less than 5
+    final_highly_active_genes = final_highly_active_genes[final_highly_active_genes["Expression_Difference"] > 5]
+
+    # Sort by Expression_Difference (descending order)
+    final_highly_active_genes = final_highly_active_genes.sort_values(by="Expression_Difference", ascending=False)
+
+    # Identify the gene name column (usually the first column)
+    gene_name_column = healthy_df.columns[0]
+
+    # Extract expression values only (exclude gene name column)
+    expression_only = healthy_df.drop(columns=[gene_name_column])
+
+    # Calculate the expression range for each gene
+    healthy_df["Expression_Range"] = expression_only.max(axis=1) - expression_only.min(axis=1)
+
+    # Sort by Expression_Range descending
+    sorted_df = healthy_df.sort_values(by="Expression_Range", ascending=False)
+    
+    # range_counts = healthy_df["Range_Group"].value_counts().sort_index()
+
+    n = 20  # Default to 0 if '+5' is not found
+
+    # Get the top n unusual genes from the healthy data based on Expression_Range > 5
+    healthy_unusual_genes = sorted_df[[gene_name_column, "Expression_Range"]].head(n)
+
+    # Assuming final_highly_active_genes contains a column with gene names (e.g., "Gene")
+    # Merge healthy_unusual_genes with final_highly_active_genes on the gene name column
+    # merged_genes = pd.merge( healthy_unusual_genes,final_highly_active_genes,left_on=gene_name_column, right_on="Gene")
+    # merged_genes = merged_genes.drop(columns=['Unnamed: 0'], errors='ignore')
+
+
+    # Display the result
+    st.dataframe(healthy_unusual_genes)
+    with st.expander("ℹ️ View Detailed Description "):
+
+        st.markdown("""
+                    This section highlights **unusual genes** in healthy tissue based on their **Expression Range**, which represents the difference between the maximum and minimum expression levels across various samples. Genes that show a **high variation in their expression levels** are considered unusual, as their expression fluctuates significantly between different samples.
+
+                    In this analysis:
+                    
+                    - **Expression Range**: This value is computed by taking the difference between the highest and lowest expression levels for each gene across the samples. Genes with a high expression range are considered **unusual** as they exhibit greater variability in healthy tissues.
+                    - **Top Unusual Genes**: The **top 20 genes** with the highest **Expression Range** are selected and displayed. These genes are of particular interest because they show significant variation in healthy tissues, which may be linked to potential disease mechanisms.
+                    - **Highly Active Genes in Cancer**: These genes are further cross-referenced with **highly active genes** identified in cancerous tissues (where the expression difference is greater than 5). Although the genes listed here are primarily focused on their variability in healthy tissues, their potential role in cancerous tissues is also considered for future investigation.
+
+                    The table provides the details of these **unusual genes**, including their **Expression Range** in healthy tissues. The high variability in these genes' expression patterns could indicate their involvement in biological processes that require further research, particularly their potential as biomarkers in cancer.
+
+                    ### Key Insights:
+                    - **High Expression Range**: The greater the expression range, the higher the variability of the gene's expression across different samples.
+                    - **Potential Biomarkers**: Unusual genes with high expression range may serve as potential **biomarkers** for detecting diseases or understanding their mechanisms.
+                    - **Cross-reference with Cancerous Tissues**: Some of these genes may also play a critical role in cancer and could be **highly active** in cancerous tissues as well.
+
+                    The following table presents the **top 20 unusual genes** based on their expression range in healthy tissues.
+                    """)
+        
+    st.markdown("---")
+    # Streamlit Header and Description
+    st.header("📉 Gene Expression Comparison for Cancer vs Healthy")
+
+    # Define the directory path to your gene expression data
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity")
+
+
+    # Load low-change genes file
+    low_active_genes = pd.read_csv(f"{output_dir}/categorized_genes/low_change_genes.csv")
+
+    # Sort by Fold Change (ascending order)
+    sorted_inactive_in_cancer = low_active_genes.sort_values(by="Healthy_Expression", ascending=False)
+
+    fig_gene_expression = plot_gene_expression_comparison(sorted_inactive_in_cancer)
+
+    # Display the visualization using Matplotlib in Streamlit
+    st.pyplot(fig_gene_expression)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+        st.markdown("""
+        ### 🔬 Gene Expression Comparison
+        This visualization compares the gene expression levels between **cancerous** and **healthy** tissues for the top active genes. It helps to understand how these genes behave in both conditions and could serve as a valuable resource for identifying potential biomarkers for cancer.
+
+        The comparison is based on expression data for the top 50 genes with the highest activity levels in healthy tissue.
+        """)
+    st.markdown("---")
+    st.header("📉 Gene Expression Comparison for Cancer vs Healthy")
+    
+ 
+    # Load the gene expression data (adjust based on your actual data format)
+
+    
+    # Call the plot_gene_expression_comparison function
+    fig_gene_expression = plot_gene_expression_comparison2()
+    
+    # Display the visualization using Matplotlib in Streamlit
+    st.pyplot(fig_gene_expression)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+            st.markdown("""
+        ### 🔬 Gene Expression Comparison
+        This visualization compares the gene expression levels between **cancerous** and **healthy** tissues for key **brain tumor suppressor genes**. These genes play a crucial role in regulating cell growth and preventing tumor formation. In the context of cancer, their expression levels can provide valuable insights into how tumor suppressors are altered in disease states.
+
+        The comparison focuses on expression data for the following well-known brain tumor suppressor genes: **TP53, RB1, PTEN, NF1, CDKN2A, CDKN2B, SMARCB1, SMARCA4, ATRX, TSC1, TSC2, IDH1, IDH2, VHL, PBRM1, MEN1, BAP1, FLCN, CIC, and SUFU**. By analyzing their activity in both cancerous and healthy tissues, we can identify potential biomarkers for brain cancer and understand their role in tumor suppression.
+        """)
+
+    st.markdown("---")
+
 # Sidebar Navigation
 st.sidebar.title("🚀 Dashboard Navigation")
 st.sidebar.markdown("---")
