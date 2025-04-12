@@ -800,7 +800,7 @@ def explore_data_page():
     st.header("🧬 Unusual Healthy Genes Expression ")
  
     # Load the healthy gene expression file
-    healthy_file = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gen_exp_avg/healthy_per_slide_gene_expression.csv")
+    healthy_file = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/healthy_per_slide_gene_expression.csv")
     healthy_df = pd.read_csv(healthy_file)
     output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
 
