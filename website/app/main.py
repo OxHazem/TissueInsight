@@ -8,7 +8,8 @@ from typing import Dict, Any, Optional, List
 from app.models.predictor import CancerPredictionModel
 from app.utils.file_handling import process_csv_file
 from app.rag.retriever import MedicalKnowledgeRetriever
-from app.rag.generator import ResponseGenerator
+# Change this import to use the Gemini response generator
+from app.rag.generator import GeminiResponseGenerator  # Updated import
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -35,7 +36,9 @@ except RuntimeError:
 # Initialize components
 model = CancerPredictionModel()
 retriever = MedicalKnowledgeRetriever()
-generator = ResponseGenerator()
+# Replace this with the Gemini-based generator
+gemini_api_key = "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
+generator = GeminiResponseGenerator(api_key=gemini_api_key)  # Initialize with API key
 
 # Store conversation contexts
 contexts = {}

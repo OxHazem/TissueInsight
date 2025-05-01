@@ -1,184 +1,218 @@
-from typing import Dict, Any, List
-import re
-import torch
-from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+from typing import Dict, Any, List, Tuple
+import google.generativeai as genai
+import os
+import time
 
-class ResponseGenerator:
-    """Generate natural language responses based on model predictions and retrieved information."""
+class GeminiResponseGenerator:
+    """Generate natural language responses using Google's Gemini model."""
     
-    def __init__(self):
-        """Initialize with medical domain tuned model."""
+    def __init__(self, api_key: str = None):
+        """Initialize with Gemini model."""
+        self.api_key = api_key or "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
+        if not self.api_key:
+            raise ValueError("Gemini API key not provided")
+            
+        genai.configure(api_key=self.api_key)
+        
+        # Validate model availability and API key
         try:
-            # First, try to use a medical-specific model - FLAN-T5-base has better medical knowledge than small
-            self.model_name = "google/flan-t5-base"
-            print(f"Loading model: {self.model_name}")
-            self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-            self.model = AutoModelForSeq2SeqLM.from_pretrained(self.model_name)
-            print("Model loaded successfully.")
-        except Exception as e:
-            print(f"Error loading base model: {e}")
-            # Fall back to small model if there are memory constraints
-            self.model_name = "google/flan-t5-small"
-            print(f"Falling back to smaller model: {self.model_name}")
-            self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-            self.model = AutoModelForSeq2SeqLM.from_pretrained(self.model_name)
-        
-        # Define medical keywords for filtering non-medical questions
-        self.medical_keywords = [
-            'cancer', 'tumor', 'gene', 'expression', 'biomarker', 'diagnosis', 'prognosis',
-            'treatment', 'therapy', 'symptom', 'disease', 'patient', 'clinical', 'medical',
-            'health', 'doctor', 'hospital', 'medicine', 'drug', 'pharmaceutical', 'biology',
-            'genomic', 'oncology', 'pathology', 'screening', 'biopsy', 'remission', 'metastasis',
-            'chemotherapy', 'radiation', 'surgery', 'cell', 'tissue', 'organ', 'immune', 'antibody',
-            'mutation', 'malignant', 'benign', 'receptor', 'lymphocyte', 'marker', 'oncogene',
-            'carcinoma', 'lymphoma', 'sarcoma', 'biopsy', 'histology', 'pathology'
-        ]
-        
-    def is_medical_question(self, query: str) -> bool:
-        """Determine if a query is medical in nature."""
-        if not query:
-            return True  # For initial responses after prediction
+            models = genai.list_models()
+            available_models = [m.name for m in models]
+            print(f"Available models: {available_models}")
             
-        query = query.lower()
-        
-        # Check for medical keywords
-        for keyword in self.medical_keywords:
-            if keyword in query:
-                return True
+            # Choose the best available model
+            if "models/gemini-1.5-pro" in available_models:
+                self.model_name = "gemini-1.5-pro"
+            elif "models/gemini-pro" in available_models:
+                self.model_name = "gemini-pro"
+            else:
+                self.model_name = available_models[0] if available_models else "gemini-pro"
                 
-        # Check for question about prediction results or test results
-        if re.search(r'(prediction|result|test|analysis|diagnosis|what does (this|it) mean)', query):
-            return True
+            print(f"Using model: {self.model_name}")
+            self.model = genai.GenerativeModel(self.model_name)
+        except Exception as e:
+            print(f"Error initializing Gemini: {e}")
+            # Fallback to default model
+            self.model_name = "gemini-pro"
+            self.model = genai.GenerativeModel(self.model_name)
             
-        return False
+        # Safety settings for content generation
+        self.safety_settings = {
+            'HARASSMENT': 'block_none',
+            'HATE_SPEECH': 'block_none',
+            'SEXUAL': 'block_none',
+            'DANGEROUS': 'block_none'
+        }
         
+        # Medical classification system prompt
+        self.classifier_prompt = """You are a medical query classifier. For each question, respond with exactly one word: 
+        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise.
+        Question: {query}
+        Answer:"""
+        
+        # Main system prompt template
+        self.system_prompt = """You are an oncology specialist explaining cancer test results. Use this context:
+        
+        Test Results:
+        - Prediction: {prediction}
+        - Confidence: {confidence}%
+        {severity_line}
+        
+        Patient Question: "{query}"
+        
+        Medical Context: {medical_context}
+        {conversation_history}
+        
+        Respond with:
+        1. A 2-3 sentence summary of what this means
+        2. 1-2 most important next steps
+        3. A disclaimer about consulting a doctor
+        Use compassionate, clear language for a patient."""
+
+    def _classify_query(self, query: str) -> Tuple[bool, float]:
+        """Classify if a query is medical using Gemini."""
+        if not query.strip():
+            return True, 1.0
+            
+        try:
+            response = self.model.generate_content(
+                self.classifier_prompt.format(query=query),
+                safety_settings=self.safety_settings
+            )
+            classification = response.text.strip().lower()
+            is_medical = 'medical' in classification
+            # Use simple confidence based on response clarity
+            confidence = 0.9 if response.text.strip() in ['medical', 'non-medical'] else 0.6
+            return is_medical, confidence
+        except Exception as e:
+            print(f"Classification error: {e}")
+            return True, 0.5  # Default to medical if classification fails
+
     def generate_response(
         self, 
         query_data: Dict[str, Any], 
-        retrieved_info: Dict[str, str],
+        retrieved_info: Dict[str, Any],  # Changed from Dict[str, str] to handle complex structure
         chat_history: List[Dict[str, str]] = None
-    ) -> str:
+    ) -> str:  # Changed return type to just string for simplicity
         """
-        Generate a natural language response using the LLM.
-        
-        Args:
-            query_data: Current query information including prediction results if available
-            retrieved_info: Retrieved relevant information
-            chat_history: List of previous messages with 'role' and 'content' keys
+        Generate a response using Gemini.
+        Returns response text.
         """
-        # Check for error status
+        # Error handling
         if query_data.get("status") == "error":
             return self._generate_error_response(query_data.get("error_message", "Unknown error"))
         
-        # Extract query if present
-        query = query_data.get("query", "")
+        query = query_data.get("query", "").strip()
         
-        # Check if this is a non-medical question
-        if query and not self.is_medical_question(query):
-            return (
-                "I apologize, but I'm specialized in answering medical questions related to cancer "
-                "diagnosis, gene expression analysis, and related medical topics. I'm not able to "
-                "provide information or assistance on other subjects. Please feel free to ask any "
-                "medical or health-related questions, particularly about cancer prediction or "
-                "gene expression analysis, and I'll do my best to help you."
-            )
-        
-        # Construct prompt for the model
-        prompt_parts = []
-        
-        # Add conversation history in a condensed format
-        if chat_history and len(chat_history) > 0:
-            # Limit to most recent interactions to avoid token limit
-            recent_history = chat_history[-4:] if len(chat_history) > 4 else chat_history
-            history_text = "Previous conversation:\n"
-            for msg in recent_history:
-                role = "Patient" if msg["role"] == "user" else "Doctor"
-                content = msg["content"]
-                # Truncate long messages
-                if len(content) > 150:
-                    content = content[:147] + "..."
-                history_text += f"{role}: {content}\n"
-            prompt_parts.append(history_text)
-        
-        # Add prediction results in a structured way
-        if "prediction" in query_data:
-            is_positive = query_data.get("prediction", False)
-            confidence = query_data.get("confidence", 0)
-            
-            prediction_text = "Test Results:\n"
-            prediction_text += f"- Cancer Indicators: {'POSITIVE' if is_positive else 'NEGATIVE'}\n"
-            prediction_text += f"- Confidence: {confidence}%\n"
-            
-            # Add any additional prediction details
-            for key, value in query_data.items():
-                if key not in ['query', 'prediction', 'confidence', 'context', 'status']:
-                    prediction_text += f"- {key.replace('_', ' ').title()}: {value}\n"
-            
-            prompt_parts.append(prediction_text)
-        
-        # Add the current query
+        # Only classify if there's an actual query
         if query:
-            prompt_parts.append(f"Current Question: {query}")
+            is_medical, confidence = self._classify_query(query)
             
-        # Add retrieved medical information
-        medical_info = "Medical Information:\n"
-        if retrieved_info.get("result_info"):
-            medical_info += f"- {retrieved_info['result_info']}\n"
-        if retrieved_info.get("confidence_info"):
-            medical_info += f"- {retrieved_info['confidence_info']}\n"
-        if retrieved_info.get("general_advice"):
-            medical_info += f"- {retrieved_info['general_advice']}\n"
+            # Handle non-medical questions
+            if not is_medical and confidence > 0.7:
+                return (
+                    "I specialize in cancer diagnosis questions. Please ask about:\n"
+                    "- Your test results\n- Cancer risk factors\n- Next steps\n- Screening options"
+                )
         
-        prompt_parts.append(medical_info)
-            
-        # Construct the final prompt
-        prompt = "\n\n".join(prompt_parts)
-        prompt += "\n\nTask: As a medical expert specializing in cancer genomics, provide a clear and accurate response that addresses the patient's question with reference to their test results. Use compassionate language and provide relevant medical context."
+        # Extract usable information from retrieved_info
+        usable_info = self._extract_usable_info(retrieved_info)
         
-        try:
-            # Generate response
-            inputs = self.tokenizer(prompt, return_tensors="pt", max_length=768, truncation=True)
-            
-            outputs = self.model.generate(
-                inputs.input_ids,
-                max_length=512,
-                min_length=100,
-                temperature=0.7,
-                do_sample=True,
-                no_repeat_ngram_size=3,
-                num_return_sequences=1
+        # Build the prompt
+        prompt = self._build_gemini_prompt(query_data, usable_info, chat_history)
+        
+        # Retry logic for API calls
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                response = self.model.generate_content(
+                    prompt,
+                    safety_settings=self.safety_settings,
+                    generation_config=genai.types.GenerationConfig(
+                        temperature=0.3,
+                        top_p=0.9,
+                        max_output_tokens=500
+                    )
+                )
+                return response.text
+                
+            except Exception as e:
+                print(f"Gemini API error (attempt {attempt+1}/{max_retries}): {e}")
+                if attempt < max_retries - 1:
+                    # Exponential backoff
+                    wait_time = 2 ** attempt
+                    print(f"Retrying in {wait_time} seconds...")
+                    time.sleep(wait_time)
+                else:
+                    return self._generate_error_response(str(e))
+
+    def _extract_usable_info(self, retrieved_info: Dict[str, Any]) -> Dict[str, str]:
+        """Extract usable information from potentially complex retrieved_info structure."""
+        usable_info = {}
+        
+        # Handle case where retrieved_info has primary_info, supporting_info structure
+        if "primary_info" in retrieved_info:
+            if isinstance(retrieved_info["primary_info"], dict) and "text" in retrieved_info["primary_info"]:
+                usable_info["result_primary"] = retrieved_info["primary_info"]["text"]
+                
+            # Extract supporting info
+            if "supporting_info" in retrieved_info and isinstance(retrieved_info["supporting_info"], list):
+                for i, info in enumerate(retrieved_info["supporting_info"]):
+                    if isinstance(info, dict) and "text" in info:
+                        usable_info[f"result_supporting_{i+1}"] = info["text"]
+                        
+            # Extract next steps
+            if "next_steps" in retrieved_info and isinstance(retrieved_info["next_steps"], list):
+                usable_info["general_next_steps"] = "Next steps: " + ", ".join(retrieved_info["next_steps"])
+                
+        # Handle simple key-value pairs
+        for key, value in retrieved_info.items():
+            if isinstance(value, str):
+                usable_info[key] = value
+                
+        return usable_info
+
+    def _build_gemini_prompt(
+        self,
+        query_data: Dict[str, Any],
+        retrieved_info: Dict[str, str],
+        chat_history: List[Dict[str, str]] = None
+    ) -> str:
+        """Construct a structured prompt for Gemini."""
+        # Prepare test results section
+        prediction = "POSITIVE" if query_data.get("prediction", False) else "NEGATIVE"
+        confidence = query_data.get("confidence", 0)
+        severity_line = f"- Severity: {query_data.get('severity', '')}" if "severity" in query_data else ""
+        
+        # Extract medical context
+        medical_context_parts = [
+            info for key, info in retrieved_info.items() 
+            if info and (key.startswith(("result_", "confidence_", "general_")))
+        ]
+        medical_context = "\n".join(medical_context_parts) if medical_context_parts else "No specific medical context available."
+        
+        # Prepare conversation history
+        history = ""
+        if chat_history and len(chat_history) > 0:
+            recent_history = chat_history[-min(2, len(chat_history)):]
+            history = "Conversation Context:\n" + "\n".join(
+                f"{msg.get('role', 'User').capitalize()}: {msg.get('content', '')[:100]}"
+                for msg in recent_history
             )
-            
-            response = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
-            
-            # Add disclaimer
-            disclaimer = "\n\nIMPORTANT DISCLAIMER: This analysis is based on computational predictions and should not be considered a medical diagnosis. Please consult with healthcare professionals for proper medical advice and diagnosis."
-            
-            return response + disclaimer
-            
-        except Exception as e:
-            print(f"Error generating response: {e}")
-            return (
-                "I apologize, but I encountered an issue while generating a response. "
-                "Please try again with a more specific medical question related to your gene expression analysis results."
-                + "\n\nIMPORTANT DISCLAIMER: This system provides informational content only and should not replace professional medical advice."
-            )
+        
+        return self.system_prompt.format(
+            prediction=prediction,
+            confidence=confidence,
+            severity_line=severity_line,
+            query=query_data.get("query", "General explanation"),
+            medical_context=medical_context,
+            conversation_history=history
+        )
 
     def _generate_error_response(self, error_message: str) -> str:
-        """Generate a response for when an error occurs."""
-        try:
-            prompt = f"Generate a polite and clear error message explaining this issue: {error_message}"
-            inputs = self.tokenizer(prompt, return_tensors="pt", max_length=256, truncation=True)
-            
-            outputs = self.model.generate(
-                inputs.input_ids,
-                max_length=200,
-                temperature=0.7,
-                do_sample=True
-            )
-            
-            response = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
-            return response + "\n\nPlease try again or contact support if the issue persists."
-        except Exception as e:
-            print(f"Error generating error response: {e}")
-            return f"An error occurred: {error_message}. Please try again or contact support if the issue persists."
+        """Generate user-friendly error message."""
+        return (
+            "I'm having trouble generating a response. "
+            "Please try asking about your cancer test results again. "
+            f"[System Error: {error_message[:100]}]"
+        )
