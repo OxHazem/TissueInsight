@@ -46,7 +46,7 @@ class GeminiResponseGenerator:
         
         # Medical classification system prompt
         self.classifier_prompt = """You are a medical query classifier. For each question, respond with exactly one word: 
-        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise.
+        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise make an apology and don't answer the question.
         Question: {query}
         Answer:"""
         
