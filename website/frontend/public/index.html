@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TissueInsights</title>
+    <link rel="stylesheet" href="/frontend/src/css/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>Cancer Prediction from Gene Expression & Tissue Images</h1>
+            <p class="subtitle">Upload gene expression data in CSV format for analysis</p>
+        </header>
+
+        <main class="app-main">
+            <section class="upload-section">
+                <h2>Upload Data</h2>
+                <div class="upload-container">
+                    <div class="file-input-container">
+                        <input type="file" id="file-upload" accept=".csv" class="file-input">
+                        <label for="file-upload" class="file-input-label">
+                            <span class="file-input-text">Choose CSV file</span>
+                        </label>
+                        <span id="file-name" class="file-name"></span>
+                    </div>
+                    <button id="upload-button" class="primary-button">Analyze Data</button>
+                </div>
+                <div id="upload-status" class="status-message"></div>
+            </section>
+
+            <section class="results-section" id="results-section">
+                <h2>Analysis Results</h2>
+                <div id="results-container" class="results-container hidden">
+                    <div class="result-card">
+                        <div class="result-header">
+                            <h3>Prediction Summary</h3>
+                            <span id="prediction-badge" class="badge"></span>
+                        </div>
+                        <div class="result-details">
+                            <div class="detail-item">
+                                <span class="detail-label">Positive Spots:</span>
+                                <span id="positive-count" class="detail-value"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Total Spots:</span>
+                                <span id="total-spots" class="detail-value"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Positive Percentage:</span>
+                                <span id="positive-percentage" class="detail-value"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Threshold Applied:</span>
+                                <span id="threshold-applied" class="detail-value"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">High Confidence Spots:</span>
+                                <span id="high-confidence-count" class="detail-value"></span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Analysis Date:</span>
+                                <span id="analysis-date" class="detail-value"></span>
+                            </div>
+                        </div>
+                        <div id="confidence-bar-container" class="confidence-bar-container">
+                            <div id="confidence-bar" class="confidence-bar"></div>
+                        </div>
+                    </div>
+                    <div class="interpretation-container">
+                        <h3>Interpretation</h3>
+                        <p id="interpretation-text"></p>
+                    </div>
+                    
+                    <div class="spots-container">
+                        <div id="spots-header" class="spots-header">
+                            <h3>Spot Predictions</h3>
+                            <span id="spots-toggle" class="spots-toggle">▼</span>
+                        </div>
+                        <div id="spots-list" class="spots-list">
+                            <!-- Spot predictions will be inserted here dynamically -->
+                        </div>
+                    </div>
+                </div>
+                <div id="no-results-message" class="no-results-message">
+                    No analysis results yet. Upload gene expression data to begin.
+                </div>
+            </section>
+        </main>
+
+        <footer class="app-footer">
+            <div class="disclaimer">
+                <strong>Disclaimer:</strong> This tool provides computational predictions only and should not be considered a medical diagnosis.
+                Always consult with healthcare professionals for proper medical advice.
+            </div>
+            <div class="copyright">
+                © 2025 TissueInsights. All rights reserved.
+            </div>
+        </footer>
+    </div>
+    
+    <!-- Chat toggle button -->
+    <button id="chat-toggle-button" class="chat-toggle-button pulse">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2Z" fill="white"/>
+        </svg>
+    </button>
+    
+    <!-- Chat overlay -->
+    <div id="chat-overlay" class="chat-overlay"></div>
+    
+    <!-- Chat drawer -->
+    <div id="chat-drawer" class="chat-drawer">
+        <div class="chat-header">
+            <h2>Ask Questions</h2>
+            <button id="chat-close" class="chat-close">×</button>
+        </div>
+        <div id="chat-container" class="chat-container">
+            <!-- Chat messages will be inserted here dynamically -->
+        </div>
+        <div class="chat-input-container">
+            <input type="text" id="message-input" placeholder="Ask a question about your results..." class="chat-input">
+            <button id="send-button" class="send-button">Send</button>
+        </div>
+    </div>
+
+    <script src="/frontend/src/js/app.js"></script>
+</body>
+</html>
