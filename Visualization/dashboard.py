@@ -1,26 +1,256 @@
-import streamlit as st
+import streamlit as st # type: ignore
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 import numpy as np
-import plotly.express as px
-import plotly.graph_objects as go
-from scipy.stats import mannwhitneyu
+import plotly.express as px # type: ignore
+import plotly.graph_objects as go # type: ignore
+from scipy.stats import mannwhitneyu # type: ignore
 import umap
 from sklearn.decomposition import PCA
 import os
 from sklearn.manifold import TSNE
 from sklearn.cluster import KMeans
+import math 
+from matplotlib import cm
+import plotly.graph_objects as go
+
+# Import your function
+from geneVisualization import (
+    plot_gene_expression_comparison,
+    plot_gene_expression_comparison2,
+    get_slide_distribution,
+    plot_expression_histogram,
+    plot_gene_presence_distribution,
+    gene_category,
+    expression_less_than_5_greater_than_5,
+    top_10_high_expression,
+    top_20_highly_active_genes,
+    low_active_genes_analysis
+)
 
 # Load data
 @st.cache_data
 def load_data():
     data = pd.read_csv(os.path.join(os.path.dirname(__file__), "brain_count_overlap_hvg_labeled.csv"))
+
+    meta_path = os.path.join(os.path.dirname(__file__), "../data/meta_all_gene.csv")
+    meta = pd.read_csv(meta_path)
     # data['involve_cancer'] = data['involve_cancer'].astype(str)  # Ensure consistent labels
-    return data
+    return data , meta
 
-df = load_data()
+df, meta = load_data()
 
+def plot_species_distribution(meta):
+    # Ensure we don't modify the original DataFrame
+    species_counts = meta['species'].value_counts().reset_index()
+    species_counts.columns = ['Species', 'Count']
+
+    # Create interactive pie chart
+    fig = px.pie(
+        species_counts,
+        names="Species",
+        values="Count",
+        title="🧬 Distribution of Species in the Dataset",
+        color_discrete_sequence=px.colors.qualitative.Set3
+    )
+
+    return fig
+
+
+def plot_species_distribution_doughnut_plotly(meta, tissue="brain"):
+    # Filter for selected tissue
+    brain_meta = meta[meta['tissue'] == tissue]
+    
+    # Count species
+    species_counts = brain_meta['species'].value_counts().reset_index()
+    species_counts.columns = ['Species', 'Count']
+    
+    # Create the doughnut chart using Plotly Express
+    fig = px.pie(
+        species_counts,
+        names='Species',
+        values='Count',
+        hole=0.4,  # Creates a doughnut chart
+        title=f"🧠 Species Distribution in {tissue.title()} Tissue",
+        color='Species',  # Add color differentiation based on species
+        color_discrete_sequence=px.colors.qualitative.Set2  # Choose a nice color palette
+    )
+
+    # Add actual numbers at the top corner of the chart
+    total_count = species_counts['Count'].sum()
+    fig.add_annotation(
+        x=0.5,  # Position of the annotation in the center of the plot
+        y=1.1,  # Slightly above the chart
+        text=f"Total Samples: {total_count}",
+        showarrow=False,
+        font=dict(size=16, color="black"),
+        align="center",
+    )
+
+    # Update layout for better spacing and presentation
+    fig.update_layout(
+        title_x=0.5,  # Title in the center
+        title_font_size=16,
+        title_font_family="Arial",
+    )
+
+    return fig
+
+
+def plot_tissue_distribution(meta):
+    if 'tissue' not in meta.columns:
+        raise ValueError("The 'tissue' column is missing.")
+    
+    tissue_counts = meta['tissue'].value_counts().sort_values(ascending=False)
+    
+    if tissue_counts.empty:
+        raise ValueError("No tissue data found.")
+
+    num_groups = 4
+    group_size = math.ceil(len(tissue_counts) / num_groups)
+    tissue_groups = [tissue_counts[i * group_size: (i + 1) * group_size] for i in range(num_groups)]
+
+    fig, axes = plt.subplots(2, 2, figsize=(14, 11))
+    axes = axes.flatten()
+
+    for i, (ax, tissue_group) in enumerate(zip(axes, tissue_groups)):
+        sns.barplot(x=tissue_group.index, y=tissue_group.values, ax=ax, palette="viridis")
+        ax.set_title(f"Group {i+1}: Tissue Sample Count")
+        ax.set_ylabel("Number of Samples")
+        ax.set_xlabel("Tissue Type")
+        ax.set_xticklabels(tissue_group.index, rotation=45, ha="right")
+        for bar, count in zip(ax.patches, tissue_group.values):
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                bar.get_height(),
+                f"{count}",
+                ha='center', va='bottom', fontsize=10, color='black'
+            )
+
+    plt.tight_layout()
+    return fig
+
+def plot_tissue_distribution_circular(meta):
+    # Count tissues
+    top_n = 20  # or 15
+    tissue_counts = meta['tissue'].value_counts().head(top_n).reset_index()
+
+    # tissue_counts = meta['tissue'].value_counts().reset_index()
+    tissue_counts.columns = ['Tissue', 'Count']
+
+    num_bars = len(tissue_counts)
+    angles = np.linspace(0, 2 * np.pi, num_bars, endpoint=False).tolist()
+    tissue_counts["Angle"] = angles
+    tissue_counts["LabelAngle"] = np.degrees(tissue_counts["Angle"])
+    tissue_counts['Height'] = tissue_counts['Count'] / tissue_counts['Count'].max() * 100
+
+    # Color palette
+    color_palette = cm.get_cmap('tab20c', num_bars)
+    bar_colors = [color_palette(i) for i in range(num_bars)]
+
+    # Plot
+    fig, ax = plt.subplots(figsize=(10, 10), subplot_kw=dict(polar=True))
+    bars = ax.bar(
+        tissue_counts["Angle"],
+        tissue_counts["Height"],
+        width=0.35,
+        color=bar_colors,
+        edgecolor='black'
+    )
+
+    # Add labels
+    for i, row in tissue_counts.iterrows():
+        rotation = row["LabelAngle"]
+        alignment = 'left' if rotation < 180 else 'right'
+        ax.text(
+            row["Angle"],
+            row["Height"] + 5,
+            f'{row["Tissue"]} ({row["Count"]})',
+            ha=alignment,
+            va='center',
+            fontsize=9,
+            rotation=rotation if rotation < 180 else rotation - 180,
+            rotation_mode='anchor'
+        )
+
+    ax.set_title(f"Tissue Sample Distribution for the first {top_n}", size=15)
+    ax.set_yticklabels([])
+    ax.set_xticks([])
+    plt.tight_layout()
+    return fig
+
+def plot_cancer_percentage_by_tissue(meta):
+    # Ensure 'involve_cancer' is string and normalized
+    meta = meta.copy()  # To avoid modifying the original
+    meta['involve_cancer'] = meta['involve_cancer'].astype(str).str.lower()
+
+    # Mapping to readable labels
+    cancer_mapping = {"true": "Cancerous", "false": "Non-Cancerous"}
+    meta['involve_cancer'] = meta['involve_cancer'].map(cancer_mapping)
+    meta = meta[meta['involve_cancer'].notna()]
+
+    # Filter tissues with more than 10 samples
+    tissue_counts = meta['tissue'].value_counts()
+    valid_tissues = tissue_counts[tissue_counts > 10].index
+    filtered_meta = meta[meta['tissue'].isin(valid_tissues)]
+
+    # Group and calculate percentages
+    cancer_counts = filtered_meta.groupby(['tissue', 'involve_cancer']).size().unstack(fill_value=0)
+    cancer_percentages = cancer_counts.div(cancer_counts.sum(axis=1), axis=0) * 100
+
+    # Plot
+    fig, ax = plt.subplots(figsize=(12, 7))
+    labels = ["Non-Cancerous", "Cancerous"]
+    colors = ["#1f77b4", "#d62728"]
+    bottom = np.zeros(len(cancer_percentages))
+    bars = []
+    for label, color in zip(labels, colors):
+        bars.append(ax.bar(cancer_percentages.index, cancer_percentages[label], label=label, color=color, bottom=bottom))
+        bottom += cancer_percentages[label].values
+
+    for bar_group in bars:
+        for bar in bar_group:
+            height = bar.get_height()
+            if height > 0:
+                ax.text(bar.get_x() + bar.get_width()/2, bar.get_y() + height/2, f"{height:.1f}%", 
+                        ha='center', va='center', fontsize=10, color="white", fontweight="bold")
+
+    ax.set_ylabel("Percentage of Samples")
+    ax.set_xlabel("Tissue Type")
+    ax.set_title("Percentage of Cancerous vs. Non-Cancerous Samples per Tissue")
+    ax.legend(title="Involve Cancer")
+    plt.xticks(rotation=45, ha="right")
+    plt.tight_layout()
+    
+    return fig
+
+
+def plot_cancerous_vs_non_cancerous(meta, tissue="brain"):
+  
+    # Filter the data for the selected tissue
+    meta_filtered = meta[meta['tissue'] == tissue]
+    
+    # Create a new figure and axis
+    fig, ax = plt.subplots(figsize=(8, 5))
+    
+    # Create the countplot for cancerous vs non-cancerous samples
+    sns.countplot(data=meta_filtered, x='species', hue='involve_cancer', palette=['blue', 'red'], ax=ax)
+
+    # Add counts on top of each bar
+    for p in ax.patches:
+        ax.annotate(f'{int(p.get_height())}', 
+                    (p.get_x() + p.get_width() / 2, p.get_height()), 
+                    ha='center', va='bottom', fontsize=12, color='black', fontweight='bold')
+
+    # Labels and title
+    ax.set_title(f"Comparison of Cancerous vs Non-Cancerous Samples in {tissue.capitalize()} Tissue")
+    ax.set_xlabel("Species")
+    ax.set_ylabel("Count")
+    ax.legend(labels=["Non-Cancerous", "Cancerous"])
+
+    # Return the figure object for use with Streamlit
+    return fig
 
 # UMAP Visualization
 def plot_umap(df):
@@ -128,32 +358,6 @@ def main_page():
     with col2:
         st.write(df.head())
 
-    # Cancer Status Distribution Section
-    st.markdown("## Cancer Status Distribution")
-    fig = px.histogram(
-        df, 
-        x='involve_cancer', 
-        color='involve_cancer', 
-        color_discrete_map={'True': '#FF4B4B', 'False': '#4CAF50'},
-        title='Cancer Status Distribution'
-    )
-    fig.update_layout(
-        xaxis_title="Cancer Status",
-        yaxis_title="Count",
-        legend_title="Cancer Status",
-        height=400
-    )
-    st.plotly_chart(fig, use_container_width=True)
-    with st.expander("ℹ️ View Detailed Description"):
-        st.markdown("""
-        ### Description
-        The bar chart titled **"Cancer Status Distribution"** visualizes the distribution of samples based on their cancer status. There are two categories:
-        - **Category 0 (Non-Cancerous)**: Represented by a lighter red bar, this category has a count of **9,703** samples. It indicates the number of samples that are not associated with cancer.
-        - **Category 1 (Cancerous)**: Represented by a darker red bar, this category has a count of **12,560** samples. It indicates the number of samples that are associated with cancer.
-        The chart shows that there are more cancerous samples (**12.56K**) compared to non-cancerous samples (**9.703K**) in the dataset. This distribution is important for understanding the balance of classes in the dataset, which can impact the analysis and modeling processes.
-        """)
-    st.markdown("---")
-
     # Cancer Histogram Section
     st.markdown("## 🩺 Cancer Histogram")
     plot_gene_expression_histogram(df)
@@ -171,7 +375,7 @@ def main_page():
         The histogram reveals that cancerous samples tend to have higher gene expression levels, suggesting potential biomarkers for cancer detection. This difference in distribution highlights the importance of gene expression analysis in understanding cancer biology and developing diagnostic tools.
         """)
     st.markdown("---")
-
+    
     # Gene Distribution Section
     st.markdown("## 📈 Gene Distributions")
     selected_genes = st.multiselect(
@@ -349,15 +553,379 @@ def statistical_page():
     outliers = data[(data > data.quantile(0.99)).any(axis=1)]
     st.write(outliers)
 
+def general_data_page():
+    st.title("📊 General Data Analysis")
+    st.markdown("Explore overall patterns in the gene expression dataset. This page provides insights into the distribution and activity of genes across tissues and cancer types.")
+    
+    # 🐭 Species Breakdown
+    st.subheader("🐭 Species Representation")
+    st.markdown("This chart shows how samples are distributed across different species.")
+    st.plotly_chart(plot_species_distribution(meta), use_container_width=True)
+    # Cancer Status Distribution Section
+    st.markdown("## Cancer Status Distribution")
+    fig = px.histogram(
+        df, 
+        x='involve_cancer', 
+        color='involve_cancer', 
+        color_discrete_map={'True': '#FF4B4B', 'False': '#4CAF50'},
+        title='Cancer Status Distribution'
+    )
+    fig.update_layout(
+        xaxis_title="Cancer Status",
+        yaxis_title="Count",
+        legend_title="Cancer Status",
+        height=400
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    with st.expander("ℹ️ View Detailed Description"):
+        st.markdown("""
+        ### Description
+        The bar chart titled **"Cancer Status Distribution"** visualizes the distribution of samples based on their cancer status. There are two categories:
+        - **Category 0 (Non-Cancerous)**: Represented by a lighter red bar, this category has a count of **9,703** samples. It indicates the number of samples that are not associated with cancer.
+        - **Category 1 (Cancerous)**: Represented by a darker red bar, this category has a count of **12,560** samples. It indicates the number of samples that are associated with cancer.
+        The chart shows that there are more cancerous samples (**12.56K**) compared to non-cancerous samples (**9.703K**) in the dataset. This distribution is important for understanding the balance of classes in the dataset, which can impact the analysis and modeling processes.
+        """)
+    st.markdown("---")
+
+    # 🌍 Tissue Distribution
+    st.subheader("🌍 Tissue Sample Distribution")
+    try:
+        tissue_fig = plot_tissue_distribution(meta)  # Call your function here
+        st.pyplot(tissue_fig)  # Display the plot in Streamlit
+    except Exception as e:
+        st.error(f"Error generating tissue distribution: {e}")
+        
+    try:
+        tissue_fig2 = plot_tissue_distribution_circular(meta)  # Call your function here
+        st.pyplot(tissue_fig2)  # Display the plot in Streamlit
+    except Exception as e:
+        st.error(f"Error generating tissue distribution: {e}")
+
+    st.markdown("---")
+    # 🧪 Cancer Composition by Tissue
+    st.subheader("🧪 Cancerous vs Non-Cancerous Proportions by Tissue")
+    st.markdown("This shows how different tissues are affected by cancer in terms of sample proportion.")
+    fig = plot_cancer_percentage_by_tissue(meta)  # 👈 Pass your global `meta` here
+    st.pyplot(fig)
+
+    st.markdown("---")
+    st.subheader("🧬 Species Distribution in Brain Tissue ")
+    st.markdown("This circular bar chart shows the breakdown of species within brain tissue samples.")
+   
+    # Call the doughnut chart function for brain tissue
+    fig = plot_species_distribution_doughnut_plotly(meta, tissue="brain")
+    st.plotly_chart(fig)  # Display Plotly chart in Streamlit
+
+    # New Section: Cancerous vs Non-Cancerous Samples in Brain Tissue
+    st.subheader("🧬 Cancerous vs Non-Cancerous Samples in Brain Tissue")
+    st.markdown("This countplot compares the distribution of cancerous vs non-cancerous samples for brain tissue.")
+    
+    # Generate the plot using the function
+    try:
+        fig = plot_cancerous_vs_non_cancerous(meta, tissue="brain")
+        st.pyplot(fig)  # Display the plot in Streamlit
+    except Exception as e:
+        st.error(f"Error generating cancerous vs non-cancerous distribution: {e}")
+    
+
+def explore_data_page():
+    st.title("🔬 Explore Data")
+    st.markdown("Interactively explore gene expression features and cancer labels in brain tissue.")
+    # st.header("🧬 Slide Distribution: Cancerous vs. Healthy in Brain Slides ")
+
+    # try:
+    #     # Get the counts
+    #     slide_counts = get_slide_distribution()
+
+    #     # Plot
+    #     fig, ax = plt.subplots(figsize=(6, 4))
+    #     sns.barplot(x="Category", y="Count", data=slide_counts, palette=["red", "green"], ax=ax)
+    #     ax.set_title("Number of Downloaded Brain Slides for Cancerous and Healthy Tissues")
+    #     ax.set_ylabel("Number of Slides")
+
+    #     st.pyplot(fig)
+
+    # except Exception as e:
+    #     st.error(f"❌ Error: {e}")
+    
+    st.header("📊 Gene Expression Distribution in Brain")
+
+    try:
+        fig = plot_expression_histogram()
+        st.pyplot(fig)
+    except Exception as e:
+        st.error(f"❌ Failed to load expression histogram: {e}")
+        
+    st.subheader("📊 Gene Presence Distribution")
+
+    # Get the figure from the function
+    fig = plot_gene_presence_distribution()
+
+    # Display the figure in Streamlit
+    st.plotly_chart(fig)
+    with st.expander("ℹ️ View Detailed Description"):
+        st.markdown("""
+                        ### Description of the Data:
+                        - **Low Presence**: This represents genes that are detected in less than or equal to 10% of the slides. We have applied an expression threshold of **0.01**, and genes with values below this threshold were excluded from the analysis.
+                        
+                        - **High Presence**: This represents genes that are detected in more than 10% of the slides.
+
+                        #### Filtering Low-Presence Genes Based on Expression Threshold:
+                        We dropped genes that had an expression value of less than **0.01** and didn't appear in **at least 90% of the total slides** (both **Healthy** and **Cancerous** tissues). These genes were considered of low presence and were excluded from the analysis, as they are unlikely to help differentiate between cancerous and healthy tissues.
+
+                        By removing these low presence genes, we ensure that the analysis focuses on genes that are more likely to provide valuable insights into the differences between cancerous and healthy tissues.
+                        """)
+
+    st.markdown("---")
+
+        
+    st.header("🧬 Categorized Gene Expression")
+    
+    fig, high_count, mod_count, low_count, total = gene_category()
+    st.pyplot(fig, use_container_width=True)
+
+    with st.expander("ℹ️ View Detailed Description"):
+        st.markdown("""
+                        ### 📊 Gene Category Breakdown
+
+                        This visualization categorizes genes into three levels based on their expression in cancerous tissues compared to healthy tissues:
+
+                        - **Highly Active Genes**:  
+                        Genes with at least **2× higher expression** in cancerous tissues than in healthy tissues, and with expression levels above 1.0 in cancerous tissues.
+                        
+                        - **Moderately Changed Genes**:  
+                        Genes with **fold-change between 1 and 2**, indicating increased expression in cancerous tissues but less dramatic than highly active ones.
+                        
+                        - **Low Change Genes**:  
+                        Genes with **similar or lower expression in cancerous tissues** compared to healthy ones.
+
+                        🔍 Genes with minimal differences or low presence were filtered out to focus the analysis on biologically significant markers.
+                        """)
+
+                        # Show small summary table
+        summary_df = pd.DataFrame({
+                    "Category": ["Highly Active", "Moderately Changed", "Low Change"],
+                    "Gene Count": [high_count, mod_count, low_count],
+                    "Percentage": [f"{high_count/total:.1%}", f"{mod_count/total:.1%}", f"{low_count/total:.1%}"]
+                        })
+        st.markdown("### 📝 Gene Expression Count Summary")
+        st.dataframe(summary_df)
+
+
+    st.markdown("---")
+        
+    # Add a header for the gene expression category visualization
+    st.header("🧬 Gene Expression Visualization")
+  # Second figure: Genes with Expression Less Than 5 and Greater Than 5
+    fig2 = expression_less_than_5_greater_than_5()
+    st.plotly_chart(fig2, use_container_width=True)
+    
+    with st.expander("ℹ️ View Detailed Description for Genes with Expression Less Than 5 and Greater Than 5"):
+        st.markdown("""
+            ### 📊 Genes with Expression Greater Than 5 and Less Than 5
+
+            This plot categorizes genes based on whether their expression levels are greater than 5 or less than 5. This distinction can help identify genes that are highly expressed in certain tissues or conditions compared to those that are minimally expressed.
+
+            - **Expression Greater Than 5**:  
+            Genes with an expression level above 5, indicating strong activity or potential relevance to the condition being studied.
+            
+            - **Expression Less Than 5**:  
+            Genes with expression levels below 5, potentially representing genes with minimal activity in the studied tissues.
+
+            This visualization can highlight which genes are more actively involved in the biological processes and may have a stronger impact on the phenotype or condition under investigation.
+
+        """)
+    st.markdown("---")
+    st.header(" 📈 Highly Active Genes Analysis")
+    st.subheader("ℹ️ These genes exhibit the greatest differences in expression between cancerous and healthy tissues. Their high activity makes them potential biomarkers for cancer.")
+
+    # First figure: Top 10 Genes with Highest Expression Range
+    fig1 = top_10_high_expression()
+    st.pyplot(fig1, use_container_width=True)
+
+    with st.expander("ℹ️ View Detailed Description for Top 10 Genes"):
+        st.markdown("""
+            ### 📊 Top 10 Genes with the Highest Expression Range
+
+            This plot shows the top 10 genes with the highest variation in expression between different tissue samples. These genes have the largest difference in their expression levels across various slides or samples, and therefore may play a significant role in distinguishing different tissue types or conditions.
+
+            - **Expression Range**:  
+            This is the difference between the maximum and minimum expression values for each gene across all samples.
+            
+            The genes shown here may indicate potential biomarkers for disease progression or treatment responses.
+
+        """)
+
+  
+    st.subheader("ℹ️This chart highlights the top 20 genes showing the most significant variation in expression levels, with potential implications for cancer research.")
+
+    # Define the base directory using os.path.join()
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+
+    # Load the final highly active genes file
+    final_highly_active_genes = pd.read_csv(os.path.join(output_dir, "highly_active_genes.csv"))
+    fig = top_20_highly_active_genes(final_highly_active_genes)
+
+# Display the figure in the dashboard
+    st.plotly_chart(fig, use_container_width=True)
+    with st.expander("ℹ️ View Detailed Description "):
+            st.markdown("""
+                ### 🔬 Top 20 Highly Active Genes
+                This chart visualizes the top 20 highly active genes based on their expression difference between cancerous 
+                and healthy tissues. Genes with a higher expression difference are considered more significant in the 
+                context of cancer development. The chart allows us to pinpoint genes that are highly expressed in cancerous 
+                tissues, which may play a key role in cancer progression.
+            """)
+    st.markdown("---")
+    # Streamlit Header and Description
+    st.header("📉 Low Active Genes Analysis")
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+    
+    # Call the low_active_genes_analysis function
+    fig_low_active = low_active_genes_analysis(output_dir)
+
+    # Display the visualization
+    st.plotly_chart(fig_low_active, use_container_width=True)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+        st.markdown("""
+        ### 🔬 Low Active Genes with Expression Difference <= 5
+        This visualization displays the **top 20 low active genes** showing minimal differences in expression between cancerous and healthy tissues. These genes exhibit an **Expression Difference less than or equal to 5**, indicating that their activity levels are lower and may not be significant biomarkers for cancer.
+
+        Low active genes may still play important roles in tissue maintenance and other biological processes, but they show limited variation in expression when compared to the highly active genes.
+        """)
+    st.markdown("---")
+    # Add a header for the section
+    st.header("🧬 Unusual Healthy Genes Expression ")
+ 
+    # Load the healthy gene expression file
+    healthy_file = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gen_exp_avg/healthy_per_slide_gene_expression.csv")
+    healthy_df = pd.read_csv(healthy_file)
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity/categorized_genes")
+
+    # Load the final highly active genes file
+    final_highly_active_genes = pd.read_csv(f"{output_dir}/highly_active_genes.csv")
+
+    # Filter out genes with Expression_Difference less than 5
+    final_highly_active_genes = final_highly_active_genes[final_highly_active_genes["Expression_Difference"] > 5]
+
+    # Sort by Expression_Difference (descending order)
+    final_highly_active_genes = final_highly_active_genes.sort_values(by="Expression_Difference", ascending=False)
+
+    # Identify the gene name column (usually the first column)
+    gene_name_column = healthy_df.columns[0]
+
+    # Extract expression values only (exclude gene name column)
+    expression_only = healthy_df.drop(columns=[gene_name_column])
+
+    # Calculate the expression range for each gene
+    healthy_df["Expression_Range"] = expression_only.max(axis=1) - expression_only.min(axis=1)
+
+    # Sort by Expression_Range descending
+    sorted_df = healthy_df.sort_values(by="Expression_Range", ascending=False)
+    
+    # range_counts = healthy_df["Range_Group"].value_counts().sort_index()
+
+    n = 20  # Default to 0 if '+5' is not found
+
+    # Get the top n unusual genes from the healthy data based on Expression_Range > 5
+    healthy_unusual_genes = sorted_df[[gene_name_column, "Expression_Range"]].head(n)
+
+    # Assuming final_highly_active_genes contains a column with gene names (e.g., "Gene")
+    # Merge healthy_unusual_genes with final_highly_active_genes on the gene name column
+    # merged_genes = pd.merge( healthy_unusual_genes,final_highly_active_genes,left_on=gene_name_column, right_on="Gene")
+    # merged_genes = merged_genes.drop(columns=['Unnamed: 0'], errors='ignore')
+
+
+    # Display the result
+    st.dataframe(healthy_unusual_genes)
+    with st.expander("ℹ️ View Detailed Description "):
+
+        st.markdown("""
+                    This section highlights **unusual genes** in healthy tissue based on their **Expression Range**, which represents the difference between the maximum and minimum expression levels across various samples. Genes that show a **high variation in their expression levels** are considered unusual, as their expression fluctuates significantly between different samples.
+
+                    In this analysis:
+                    
+                    - **Expression Range**: This value is computed by taking the difference between the highest and lowest expression levels for each gene across the samples. Genes with a high expression range are considered **unusual** as they exhibit greater variability in healthy tissues.
+                    - **Top Unusual Genes**: The **top 20 genes** with the highest **Expression Range** are selected and displayed. These genes are of particular interest because they show significant variation in healthy tissues, which may be linked to potential disease mechanisms.
+                    - **Highly Active Genes in Cancer**: These genes are further cross-referenced with **highly active genes** identified in cancerous tissues (where the expression difference is greater than 5). Although the genes listed here are primarily focused on their variability in healthy tissues, their potential role in cancerous tissues is also considered for future investigation.
+
+                    The table provides the details of these **unusual genes**, including their **Expression Range** in healthy tissues. The high variability in these genes' expression patterns could indicate their involvement in biological processes that require further research, particularly their potential as biomarkers in cancer.
+
+                    ### Key Insights:
+                    - **High Expression Range**: The greater the expression range, the higher the variability of the gene's expression across different samples.
+                    - **Potential Biomarkers**: Unusual genes with high expression range may serve as potential **biomarkers** for detecting diseases or understanding their mechanisms.
+                    - **Cross-reference with Cancerous Tissues**: Some of these genes may also play a critical role in cancer and could be **highly active** in cancerous tissues as well.
+
+                    The following table presents the **top 20 unusual genes** based on their expression range in healthy tissues.
+                    """)
+        
+    st.markdown("---")
+    # Streamlit Header and Description
+    st.header("📉 Gene Expression Comparison for Cancer vs Healthy")
+
+    # Define the directory path to your gene expression data
+    output_dir = os.path.join(os.path.dirname(__file__), "../data/gene_analyses/brain/gene_activity")
+
+
+    # Load low-change genes file
+    low_active_genes = pd.read_csv(f"{output_dir}/categorized_genes/low_change_genes.csv")
+
+    # Sort by Fold Change (ascending order)
+    sorted_inactive_in_cancer = low_active_genes.sort_values(by="Healthy_Expression", ascending=False)
+
+    fig_gene_expression = plot_gene_expression_comparison(sorted_inactive_in_cancer)
+
+    # Display the visualization using Matplotlib in Streamlit
+    st.pyplot(fig_gene_expression)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+        st.markdown("""
+        ### 🔬 Gene Expression Comparison
+        This visualization compares the gene expression levels between **cancerous** and **healthy** tissues for the top active genes. It helps to understand how these genes behave in both conditions and could serve as a valuable resource for identifying potential biomarkers for cancer.
+
+        The comparison is based on expression data for the top 50 genes with the highest activity levels in healthy tissue.
+        """)
+    st.markdown("---")
+    st.header("📉 Gene Expression Comparison for Cancer vs Healthy")
+    
+ 
+    # Load the gene expression data (adjust based on your actual data format)
+
+    
+    # Call the plot_gene_expression_comparison function
+    fig_gene_expression = plot_gene_expression_comparison2()
+    
+    # Display the visualization using Matplotlib in Streamlit
+    st.pyplot(fig_gene_expression)
+
+    # Description for the dashboard
+    with st.expander("ℹ️ View Detailed Description "):
+            st.markdown("""
+        ### 🔬 Gene Expression Comparison
+        This visualization compares the gene expression levels between **cancerous** and **healthy** tissues for key **brain tumor suppressor genes**. These genes play a crucial role in regulating cell growth and preventing tumor formation. In the context of cancer, their expression levels can provide valuable insights into how tumor suppressors are altered in disease states.
+
+        The comparison focuses on expression data for the following well-known brain tumor suppressor genes: **TP53, RB1, PTEN, NF1, CDKN2A, CDKN2B, SMARCB1, SMARCA4, ATRX, TSC1, TSC2, IDH1, IDH2, VHL, PBRM1, MEN1, BAP1, FLCN, CIC, and SUFU**. By analyzing their activity in both cancerous and healthy tissues, we can identify potential biomarkers for brain cancer and understand their role in tumor suppression.
+        """)
+
+    st.markdown("---")
+
 # Sidebar Navigation
 st.sidebar.title("🚀 Dashboard Navigation")
 st.sidebar.markdown("---")
 page = st.sidebar.selectbox(
     "Choose a page:",
-    ["🏠 Main Page", "📊 Statistical Analysis"]
+    ["🏠 Main Page", "🧪 General Analysis","🔬 Explore Data", "📊 Statistical Analysis"]
 )
 
 if page == "🏠 Main Page":
     main_page()
+
+elif page == "🧪 General Analysis":
+    general_data_page()
+elif page == "🔬 Explore Data":
+    explore_data_page()
 else:
     statistical_page()
