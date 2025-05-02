@@ -18,7 +18,7 @@ class GeminiResponseGenerator:
         try:
             models = genai.list_models()
             available_models = [m.name for m in models]
-            print(f"Available models: {available_models}")
+            # print(f"Available models: {available_models}")
             
             # Choose the best available model
             if "models/gemini-1.5-pro" in available_models:
@@ -46,7 +46,7 @@ class GeminiResponseGenerator:
         
         # Medical classification system prompt
         self.classifier_prompt = """You are a medical query classifier. For each question, respond with exactly one word: 
-        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise make an apology and don't answer the question.
+        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise.
         Question: {query}
         Answer:"""
         
@@ -80,7 +80,7 @@ class GeminiResponseGenerator:
                 safety_settings=self.safety_settings
             )
             classification = response.text.strip().lower()
-            is_medical = 'medical' in classification
+            is_medical = 'non-medical' not in classification
             # Use simple confidence based on response clarity
             confidence = 0.9 if response.text.strip() in ['medical', 'non-medical'] else 0.6
             return is_medical, confidence
@@ -99,10 +99,15 @@ class GeminiResponseGenerator:
         Returns response text.
         """
         # Error handling
+
+        # print("QUERY DATA: ", query_data)
+
         if query_data.get("status") == "error":
             return self._generate_error_response(query_data.get("error_message", "Unknown error"))
         
         query = query_data.get("query", "").strip()
+
+        # print(f"Query: {query}")
         
         # Only classify if there's an actual query
         if query:
@@ -180,9 +185,13 @@ class GeminiResponseGenerator:
     ) -> str:
         """Construct a structured prompt for Gemini."""
         # Prepare test results section
-        prediction = "POSITIVE" if query_data.get("prediction", False) else "NEGATIVE"
-        confidence = query_data.get("confidence", 0)
+        prediction_indicator = 1 if query_data.get("summary", {}).get("positive_percentage", 0) > query_data.get("summary", {}).get("threshold_applied", 0) else 0
+        prediction = "POSITIVE" if prediction_indicator else "NEGATIVE"
+
+        confidence = query_data.get("summary", {}).get("positive_percentage", 0)
         severity_line = f"- Severity: {query_data.get('severity', '')}" if "severity" in query_data else ""
+
+        print(f"Prediction: {prediction}, Confidence: {confidence}, Severity: {severity_line}")
         
         # Extract medical context
         medical_context_parts = [
