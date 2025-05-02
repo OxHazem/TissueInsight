@@ -25,6 +25,15 @@ type FileUpload = {
   error?: string
 }
 
+// Report data type
+type ReportSummary = {
+  positive_count: number;
+  total_spots: number;
+  positive_percentage: number;
+  threshold_applied: number;
+  high_confidence_count: number;
+}
+
 // API URLs for backend
 const API_URL = "http://localhost:8000" // Your FastAPI backend URL
 
@@ -41,7 +50,7 @@ export default function Chatbot() {
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [fileUploads, setFileUploads] = useState<FileUpload[]>([])
-  const [reportData, setReportData] = useState<any>(null)
+  const [reportData, setReportData] = useState<ReportSummary | null>(null)
   const [showReportModal, setShowReportModal] = useState(false)
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`) // Add session ID
 
@@ -164,18 +173,52 @@ export default function Chatbot() {
       }
 
       const data = await response.json()
-
-      // Store the report data - extract from prediction object
+      console.log("Raw API response:", data);
+      
+      // Store the report data from the prediction object
       if (data.prediction) {
-        // Format the prediction data into the expected report format
-        const summary = {
-          positive_count: data.prediction.positive_count || 0,
-          total_spots: data.prediction.total_spots || 0,
-          positive_percentage: data.prediction.positive_percentage || 0,
-          threshold_applied: data.prediction.threshold || 0.3,
-          high_confidence_count: data.prediction.high_confidence_count || 0,
-        }
-        setReportData(summary)
+        console.log("Prediction data:", data.prediction);
+
+        // Extract summary from prediction with flexible property name handling
+        const extractSummaryData = () => {
+          // For FastAPI structured response with summary object
+          if (data.prediction.summary) {
+            console.log("Found summary object in prediction");
+            const summaryObj = data.prediction.summary;
+            return {
+              positive_count: Number(summaryObj.positive_count || 0),
+              total_spots: Number(summaryObj.total_spots || 0),
+              positive_percentage: Number(summaryObj.positive_percentage || 0),
+              threshold_applied: Number(summaryObj.threshold_applied || 0.3),
+              high_confidence_count: Number(summaryObj.high_confidence_count || 0)
+            };
+          }
+          
+          // Handle different property naming conventions
+          return {
+            positive_count: getNumericValue(data.prediction, [
+              'positive_count', 'positiveCount', 'num_positive', 'numPositive'
+            ]) || 0,
+            total_spots: getNumericValue(data.prediction, [
+              'total_spots', 'totalSpots', 'num_spots', 'numSpots', 'total'
+            ]) || 0,
+            positive_percentage: getNumericValue(data.prediction, [
+              'positive_percentage', 'positivePercentage', 'percent_positive', 'percentPositive'
+            ]) || 0,
+            threshold_applied: getNumericValue(data.prediction, [
+              'threshold_applied', 'thresholdApplied', 'threshold', 'confidence_threshold'
+            ]) || 0.3,
+            high_confidence_count: getNumericValue(data.prediction, [
+              'high_confidence_count', 'highConfidenceCount', 'high_conf', 'highConf'
+            ]) || 0
+          };
+        };
+
+        const summary = extractSummaryData();
+        console.log("Extracted summary data:", summary);
+        
+        // Save the report data
+        setReportData(summary);
       }
 
       // Update file status to success
@@ -189,6 +232,18 @@ export default function Chatbot() {
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, assistantMessage])
+      
+      // If we have valid report data, inform the user they can view it
+      if (reportData) {
+        const reportAvailableMessage: Message = {
+          id: `report-${Date.now()}`,
+          role: "assistant",
+          content: "I've generated a report from your data. Click the 'View Report' button to see the analysis results.",
+          timestamp: new Date(),
+        }
+        setMessages((prev) => [...prev, reportAvailableMessage])
+      }
+      
     } catch (error) {
       console.error("Error uploading file:", error)
 
@@ -223,6 +278,17 @@ export default function Chatbot() {
     }
   }
 
+  // Helper function to get numeric value from an object using multiple possible property names
+  const getNumericValue = (obj: any, propertyNames: string[]): number | undefined => {
+    for (const name of propertyNames) {
+      if (obj[name] !== undefined && obj[name] !== null) {
+        const value = Number(obj[name]);
+        return isNaN(value) ? undefined : value;
+      }
+    }
+    return undefined;
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
@@ -230,8 +296,6 @@ export default function Chatbot() {
     }
   }
 
-  // Note: This won't work with your current FastAPI setup as it doesn't have a GET endpoint for reports
-  // You can either implement this on your FastAPI or use the stored reportData
   const fetchReportData = async () => {
     if (reportData) {
       setShowReportModal(true)
@@ -239,12 +303,6 @@ export default function Chatbot() {
     }
     
     try {
-      // For now, just show the modal with existing data if available
-      if (reportData) {
-        setShowReportModal(true)
-        return
-      }
-      
       // Add a message if no report is available
       setMessages(prev => [
         ...prev, 

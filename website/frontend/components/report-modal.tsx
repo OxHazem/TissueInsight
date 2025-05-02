@@ -54,22 +54,79 @@ export default function ReportModal({ isOpen, onClose, reportData }: ReportModal
       return;
     }
 
-    // If reportData is the full API response, extract the summary
-    if ('summary' in reportData && reportData.summary) {
-      setSummary(reportData.summary);
-    } 
-    // If reportData is already the summary object
-    else if ('positive_count' in reportData) {
-      setSummary(reportData as ReportSummary);
-    }
-    else {
-      console.error("Invalid report data format", reportData);
-      setSummary(null);
+    console.log("ReportModal received data:", reportData);
+
+    try {
+      // Default summary with 0 values
+      const defaultSummary: ReportSummary = {
+        positive_count: 0,
+        total_spots: 0,
+        positive_percentage: 0,
+        threshold_applied: 0,
+        high_confidence_count: 0
+      };
+      
+      // If reportData is the full API response, extract the summary
+      if ('summary' in reportData && reportData.summary) {
+        const extractedSummary = {
+          positive_count: Number(reportData.summary.positive_count || 0),
+          total_spots: Number(reportData.summary.total_spots || 0),
+          positive_percentage: Number(reportData.summary.positive_percentage || 0),
+          threshold_applied: Number(reportData.summary.threshold_applied || 0),
+          high_confidence_count: Number(reportData.summary.high_confidence_count || 0)
+        };
+        setSummary({...defaultSummary, ...extractedSummary});
+      } 
+      // If reportData is already the summary object
+      else if ('positive_count' in reportData || 'threshold_applied' in reportData) {
+        const extractedSummary = {
+          positive_count: Number(reportData.positive_count || 0),
+          total_spots: Number(reportData.total_spots || 0),
+          positive_percentage: Number(reportData.positive_percentage || 0),
+          threshold_applied: Number(reportData.threshold_applied || 0),
+          high_confidence_count: Number(reportData.high_confidence_count || 0)
+        };
+        setSummary({...defaultSummary, ...extractedSummary});
+      }
+      else {
+        console.error("Invalid report data format", reportData);
+        setSummary(defaultSummary);
+      }
+    } catch (error) {
+      console.error("Error processing report data:", error);
+      setSummary({
+        positive_count: 0,
+        total_spots: 0,
+        positive_percentage: 0,
+        threshold_applied: 0,
+        high_confidence_count: 0
+      });
     }
   }, [reportData]);
 
-  if (!isOpen || !summary) {
+  // If modal is not open, return null
+  if (!isOpen) {
     return null;
+  }
+
+  // Show loading state when summary is null
+  if (!summary) {
+    return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Gene Analysis Report</DialogTitle>
+            <DialogDescription>Loading report data...</DialogDescription>
+          </DialogHeader>
+          <div className="py-8 text-center">
+            <p>Loading analysis results...</p>
+          </div>
+          <DialogFooter>
+            <Button onClick={onClose}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (
@@ -90,7 +147,11 @@ export default function ReportModal({ isOpen, onClose, reportData }: ReportModal
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{summary.positive_count}</div>
+                <div className="text-2xl font-bold">
+                  {summary.positive_count === 0 && summary.total_spots === 0 
+                    ? "No data"
+                    : summary.positive_count}
+                </div>
                 <p className="text-xs text-muted-foreground">Out of {summary.total_spots} total spots</p>
               </CardContent>
             </Card>
@@ -134,7 +195,11 @@ export default function ReportModal({ isOpen, onClose, reportData }: ReportModal
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{summary.high_confidence_count}</div>
+                <div className="text-2xl font-bold">
+                  {summary.high_confidence_count === 0 && summary.total_spots === 0 
+                    ? "No data" 
+                    : summary.high_confidence_count}
+                </div>
                 <p className="text-xs text-muted-foreground">Spots with high confidence predictions</p>
               </CardContent>
             </Card>
@@ -148,15 +213,23 @@ export default function ReportModal({ isOpen, onClose, reportData }: ReportModal
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm">
-                The analysis identified <span className="font-bold">{summary.positive_count}</span> positive spots
-                out of <span className="font-bold">{summary.total_spots}</span> total spots, resulting in a positive
-                percentage of <span className="font-bold">{summary.positive_percentage.toFixed(2)}%</span>. The
-                analysis was performed with a confidence threshold of{" "}
-                <span className="font-bold">{(summary.threshold_applied * 100).toFixed(0)}%</span>, and{" "}
-                <span className="font-bold">{summary.high_confidence_count}</span> spots were classified with high
-                confidence.
-              </p>
+              {summary.total_spots === 0 ? (
+                <p className="text-sm">
+                  No data points were analyzed. This could be because the file was empty or contained no valid spots.
+                  The analysis was configured with a confidence threshold of{" "}
+                  <span className="font-bold">{(summary.threshold_applied * 100).toFixed(0)}%</span>.
+                </p>
+              ) : (
+                <p className="text-sm">
+                  The analysis identified <span className="font-bold">{summary.positive_count}</span> positive spots
+                  out of <span className="font-bold">{summary.total_spots}</span> total spots, resulting in a positive
+                  percentage of <span className="font-bold">{summary.positive_percentage.toFixed(2)}%</span>. The
+                  analysis was performed with a confidence threshold of{" "}
+                  <span className="font-bold">{(summary.threshold_applied * 100).toFixed(0)}%</span>, and{" "}
+                  <span className="font-bold">{summary.high_confidence_count}</span> spots were classified with high
+                  confidence.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>
