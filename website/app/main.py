@@ -9,27 +9,37 @@ from app.utils.file_handling import process_csv_file
 from app.rag.retriever import MedicalKnowledgeRetriever
 from app.rag.generator import GeminiResponseGenerator
 
+from app.config import (
+    GEMINI_API_KEY, 
+    APP_TITLE, 
+    APP_DESCRIPTION, 
+    APP_VERSION,
+    ALLOWED_ORIGINS,
+    ALLOW_CREDENTIALS,
+    ALLOW_METHODS,
+    ALLOW_HEADERS
+)
+
 # Initialize FastAPI app
 app = FastAPI(
-    title="Cancer Prediction RAG Application",
-    description="An application that predicts cancer likelihood from gene expression data and provides contextual information.",
-    version="1.0.0"
+    title=APP_TITLE,
+    description=APP_DESCRIPTION,
+    version=APP_VERSION
 )
 
 # Add CORS middleware - Explicitly allow requests from your frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # Specifically allow your frontend domain
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=ALLOW_CREDENTIALS,
+    allow_methods=ALLOW_METHODS,
+    allow_headers=ALLOW_HEADERS,
 )
 
 # Initialize components
 model = CancerPredictionModel()
 retriever = MedicalKnowledgeRetriever()
-gemini_api_key = "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
-generator = GeminiResponseGenerator(api_key=gemini_api_key)
+generator = GeminiResponseGenerator(api_key=GEMINI_API_KEY)
 
 # Store conversation contexts
 contexts = {}

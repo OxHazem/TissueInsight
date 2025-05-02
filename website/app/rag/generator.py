@@ -3,12 +3,22 @@ import google.generativeai as genai
 import os
 import time
 
+from app.config import (
+    GEMINI_API_KEY,
+    GEMINI_DEFAULT_MODEL,
+    GEMINI_PREFERRED_MODELS,
+    GEMINI_SAFETY_SETTINGS,
+    GEMINI_GENERATION_CONFIG,
+    GEMINI_CLASSIFIER_PROMPT,
+    GEMINI_SYSTEM_PROMPT
+)
+
 class GeminiResponseGenerator:
     """Generate natural language responses using Google's Gemini model."""
     
     def __init__(self, api_key: str = None):
         """Initialize with Gemini model."""
-        self.api_key = api_key or "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
+        self.api_key = api_key or GEMINI_API_KEY
         if not self.api_key:
             raise ValueError("Gemini API key not provided")
             
@@ -18,56 +28,28 @@ class GeminiResponseGenerator:
         try:
             models = genai.list_models()
             available_models = [m.name for m in models]
-            # print(f"Available models: {available_models}")
             
-            # Choose the best available model
-            if "models/gemini-1.5-pro" in available_models:
-                self.model_name = "gemini-1.5-pro"
-            elif "models/gemini-pro" in available_models:
-                self.model_name = "gemini-pro"
-            else:
-                self.model_name = available_models[0] if available_models else "gemini-pro"
+            # Choose the best available model from preferred models
+            self.model_name = GEMINI_DEFAULT_MODEL
+            for model in GEMINI_PREFERRED_MODELS:
+                if f"models/{model}" in available_models:
+                    self.model_name = model
+                    break
                 
             print(f"Using model: {self.model_name}")
             self.model = genai.GenerativeModel(self.model_name)
         except Exception as e:
             print(f"Error initializing Gemini: {e}")
             # Fallback to default model
-            self.model_name = "gemini-pro"
+            self.model_name = GEMINI_DEFAULT_MODEL
             self.model = genai.GenerativeModel(self.model_name)
             
         # Safety settings for content generation
-        self.safety_settings = {
-            'HARASSMENT': 'block_none',
-            'HATE_SPEECH': 'block_none',
-            'SEXUAL': 'block_none',
-            'DANGEROUS': 'block_none'
-        }
+        self.safety_settings = GEMINI_SAFETY_SETTINGS
         
-        # Medical classification system prompt
-        self.classifier_prompt = """You are a medical query classifier. For each question, respond with exactly one word: 
-        'medical' if about cancer diagnosis/treatment, or 'non-medical' otherwise.
-        Question: {query}
-        Answer:"""
-        
-        # Main system prompt template
-        self.system_prompt = """You are an oncology specialist explaining cancer test results. Use this context:
-        
-        Test Results:
-        - Prediction: {prediction}
-        - Confidence: {confidence}%
-        {severity_line}
-        
-        Patient Question: "{query}"
-        
-        Medical Context: {medical_context}
-        {conversation_history}
-        
-        Respond with:
-        1. A 2-3 sentence summary of what this means
-        2. 1-2 most important next steps
-        3. A disclaimer about consulting a doctor
-        Use compassionate, clear language for a patient."""
+        # Prompt templates
+        self.classifier_prompt = GEMINI_CLASSIFIER_PROMPT
+        self.system_prompt = GEMINI_SYSTEM_PROMPT
 
     def _classify_query(self, query: str) -> Tuple[bool, float]:
         """Classify if a query is medical using Gemini."""
@@ -134,9 +116,9 @@ class GeminiResponseGenerator:
                     prompt,
                     safety_settings=self.safety_settings,
                     generation_config=genai.types.GenerationConfig(
-                        temperature=0.3,
-                        top_p=0.9,
-                        max_output_tokens=500
+                        temperature=GEMINI_GENERATION_CONFIG["temperature"],
+                        top_p=GEMINI_GENERATION_CONFIG["top_p"],
+                        max_output_tokens=GEMINI_GENERATION_CONFIG["max_output_tokens"]
                     )
                 )
                 return response.text
