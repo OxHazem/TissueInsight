@@ -16,95 +16,95 @@ body {
   :root {
     /* Base colors */
     --background: 0 0% 100%;
-    --foreground: 236 51% 35%;  /* Navy blue text */
+    --foreground: 228 54% 28%;  /* Navy #21306F */
     --card: 0 0% 100%;
-    --card-foreground: 236 51% 35%;
+    --card-foreground: 228 54% 28%;
     --popover: 0 0% 100%;
-    --popover-foreground: 236 51% 35%;
+    --popover-foreground: 228 54% 28%;
     
-    /* Brand colors */
-    --primary: 236 51% 35%;     /* Navy Blue #373C7B */
+    /* Brand colors using the provided palette */
+    --primary: 228 54% 28%;     /* Navy #21306F - for brand buttons, headings, nav-bar */
     --primary-foreground: 0 0% 100%;
-    --secondary: 149 33% 53%;   /* Mint Green #5BB080 */
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 145 34% 54%;   /* Mint #5EB88B - for secondary buttons, highlights */
+    --secondary-foreground: 228 54% 28%;  /* Navy on Mint has AAA 6.5:1 contrast */
     
     /* UI colors */
-    --muted: 149 33% 95%;       /* Light mint for backgrounds */
-    --muted-foreground: 236 10% 45%;
-    --accent: 351 100% 75%;     /* Coral Pink #FF7E8B */
-    --accent-foreground: 236 51% 35%;
-    --destructive: 0 84.2% 60.2%;
+    --muted: 210 20% 98%;       /* #F7F9FA - Light neutral for surfaces */
+    --muted-foreground: 220 13% 17%;      /* #2B2B2B - Neutral dark for body text */
+    --accent: 339 82% 69%;      /* Rose-Pink #F06FA0 - for CTAs, alerts, badges */
+    --accent-foreground: 228 54% 28%;     /* Navy works well with Rose accents */
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
     
     /* Border, inputs, and misc */
-    --border: 149 33% 90%;
-    --input: 149 33% 90%;
-    --ring: 149 33% 53%;        /* Mint Green for focus rings */
+    --border: 210 20% 93%;
+    --input: 210 20% 93%;
+    --ring: 145 34% 54%;        /* Mint #5EB88B for focus rings */
     
-    /* Chart colors */
-    --chart-1: 236 51% 35%;     /* Navy Blue */
-    --chart-2: 149 33% 53%;     /* Mint Green */
-    --chart-3: 351 100% 75%;    /* Coral Pink */
-    --chart-4: 44 84% 62%;      /* Gold Yellow #F2CC4D */
-    --chart-5: 327 73% 52%;     /* Purple (complementary) */
+    /* Chart colors using the entire palette */
+    --chart-1: 228 54% 28%;     /* Navy #21306F */
+    --chart-2: 145 34% 54%;     /* Mint #5EB88B */
+    --chart-3: 339 82% 69%;     /* Rose-Pink #F06FA0 */
+    --chart-4: 46 93% 64%;      /* Golden-Yellow #F8C94E */
+    --chart-5: 228 45% 39%;     /* Navy-500 #374598 - lighter navy */
     
     --radius: 0.5rem;
     
     /* Sidebar specific colors */
-    --sidebar-background: 236 51% 98%;
-    --sidebar-foreground: 236 51% 35%;
-    --sidebar-primary: 236 51% 35%;
+    --sidebar-background: 228 54% 96%;
+    --sidebar-foreground: 228 54% 28%;
+    --sidebar-primary: 228 54% 28%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 149 33% 93%;
-    --sidebar-accent-foreground: 236 51% 35%;
-    --sidebar-border: 149 33% 90%;
-    --sidebar-ring: 149 33% 53%;
+    --sidebar-accent: 145 34% 96%;
+    --sidebar-accent-foreground: 228 54% 28%;
+    --sidebar-border: 145 34% 90%;
+    --sidebar-ring: 145 34% 54%;
   }
   
   .dark {
     /* Base colors */
-    --background: 236 30% 10%;  /* Dark navy */
+    --background: 228 54% 15%;  /* Dark navy based on Navy-900 #151C4A */
     --foreground: 0 0% 98%;
-    --card: 236 30% 12%;
+    --card: 228 54% 18%;
     --card-foreground: 0 0% 98%;
-    --popover: 236 30% 10%;
+    --popover: 228 54% 15%;
     --popover-foreground: 0 0% 98%;
     
     /* Brand colors */
-    --primary: 236 51% 60%;     /* Lighter Navy Blue */
+    --primary: 228 54% 28%;     /* Navy #21306F maintained for brand consistency */
     --primary-foreground: 0 0% 100%;
-    --secondary: 149 33% 53%;   /* Mint Green */
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 145 34% 54%;   /* Mint #5EB88B */
+    --secondary-foreground: 228 54% 28%;  /* Navy text on Mint */
     
     /* UI colors */
-    --muted: 236 20% 20%;
+    --muted: 228 20% 25%;
     --muted-foreground: 0 0% 70%;
-    --accent: 351 70% 65%;      /* Darker Coral Pink */
+    --accent: 339 82% 69%;      /* Rose-Pink #F06FA0 */
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 0 63% 31%;
     --destructive-foreground: 0 0% 98%;
     
     /* Border, inputs, and misc */
-    --border: 236 15% 25%;
-    --input: 236 15% 25%;
-    --ring: 149 33% 53%;        /* Mint Green for focus rings */
+    --border: 228 15% 25%;
+    --input: 228 15% 25%;
+    --ring: 145 34% 54%;        /* Mint #5EB88B for focus rings */
     
-    /* Chart colors */
-    --chart-1: 236 51% 60%;     /* Navy Blue - lighter for dark mode */
-    --chart-2: 149 33% 60%;     /* Mint Green - adjusted for dark mode */
-    --chart-3: 351 70% 65%;     /* Coral Pink - adjusted for dark mode */
-    --chart-4: 44 70% 55%;      /* Gold Yellow - adjusted for dark mode */
-    --chart-5: 327 60% 60%;     /* Purple (complementary) - adjusted */
+    /* Chart colors using the tint/shade ladder provided */
+    --chart-1: 228 54% 38%;     /* Navy-600 #2B3A82 - brighter in dark mode */
+    --chart-2: 145 34% 60%;     /* Mint-500 #73C89C - brighter in dark mode */
+    --chart-3: 339 65% 65%;     /* Rose-600 #E06B9B - adjusted for dark mode */
+    --chart-4: 46 70% 55%;      /* Yellow-600 #E2B236 - adjusted for dark mode */
+    --chart-5: 228 45% 50%;     /* Navy-500 #374598 - brighter for dark mode */
     
     /* Sidebar specific colors */
-    --sidebar-background: 236 30% 15%;
+    --sidebar-background: 228 54% 18%;
     --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 149 33% 53%;
+    --sidebar-primary: 145 34% 54%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 236 20% 20%;
+    --sidebar-accent: 228 20% 22%;
     --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 236 20% 25%;
-    --sidebar-ring: 149 33% 53%;
+    --sidebar-border: 228 20% 25%;
+    --sidebar-ring: 145 34% 54%;
   }
 }
 

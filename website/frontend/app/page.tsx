@@ -45,7 +45,7 @@ export default function Home() {
         size: `${Math.random() * 6 + 1}px`,
         opacity: Math.random() * 0.7 + 0.3,
         animationDuration: `${Math.random() * 10 + 10}s`,
-        color: ["#373C7B", "#5BB080", "#FF7E8B", "#F2CC4D"][
+        color: ["#21306F", "#5EB88B", "#F06FA0", "#F8C94E"][
           Math.floor(Math.random() * 4)
         ],
       }))
@@ -206,7 +206,7 @@ export default function Home() {
       if (simulateTyping) {
         const holder = document.createElement("div");
         holder.className =
-          "bg-[#373C7B]/10 rounded-lg p-2 mr-auto max-w-[80%] flex items-center";
+          "bg-brand-navy/10 rounded-lg p-2 mr-auto max-w-[80%] flex items-center";
         holder.innerHTML =
           '<div class="typing-dots"><div></div><div></div><div></div></div>';
         container.appendChild(holder);
@@ -234,7 +234,7 @@ export default function Home() {
         msg.className =
           sender === "user"
             ? "bg-gray-100 dark:bg-gray-700 rounded-lg p-2 ml-auto max-w-[80%]"
-            : "bg-[#373C7B]/10 rounded-lg p-2 mr-auto max-w-[80%]";
+            : "bg-brand-navy/10 rounded-lg p-2 mr-auto max-w-[80%]";
         msg.innerHTML = '<p class="text-xs text-left">' + text + "</p>";
         container.appendChild(msg);
         container.scrollTop = container.scrollHeight;
@@ -339,7 +339,7 @@ export default function Home() {
   }, [isClient]);
 
   /* ───────────────────────────────
-        DNA helix component (unchanged)
+        DNA helix component (updated with brand colors)
   ────────────────────────────────*/
   const DNAHelix = () => {
     if (!isClient) return null;
@@ -352,7 +352,7 @@ export default function Home() {
               style={{
                 left: `${50 + 30 * Math.cos(i * 0.6)}%`,
                 top: `${i * 10}%`,
-                backgroundColor: "#FF7E8B",
+                backgroundColor: "#F06FA0", // Rose-Pink from brand kit
                 animation: `pulseDNA 1.5s infinite ${i * 0.1}s`,
               }}
             />
@@ -361,7 +361,7 @@ export default function Home() {
               style={{
                 right: `${50 + 30 * Math.cos(i * 0.6)}%`,
                 top: `${i * 10}%`,
-                backgroundColor: "#373C7B",
+                backgroundColor: "#21306F", // Navy from brand kit
                 animation: `pulseDNA 1.5s infinite ${i * 0.1 + 0.2}s`,
               }}
             />
@@ -372,7 +372,7 @@ export default function Home() {
                   width: `${60 - 60 * Math.abs(Math.cos(i * 0.6))}%`,
                   left: `${20 + 30 * Math.cos(i * 0.6)}%`,
                   top: `${i * 10 + 1}%`,
-                  backgroundColor: "#F2CC4D",
+                  backgroundColor: "#F8C94E", // Golden-Yellow from brand kit
                 }}
               />
             )}
@@ -398,7 +398,7 @@ export default function Home() {
   ────────────────────────────────*/
   return (
     <div className="snap-mandatory snap-y overflow-x-hidden">
-      {/* navigation dots … (unchanged) */}
+      {/* navigation dots */}
       <div className="fixed right-6 top-1/2 transform -translate-y-1/2 z-50">
         <div className="flex flex-col space-y-4">
           {sections.map((_, index) => (
@@ -407,8 +407,8 @@ export default function Home() {
               onClick={() => initiateScrollToSection(index)}
               className={`w-3 h-3 rounded-full transition-all duration-300 ${
                 activeSection === index
-                  ? "bg-[#373C7B] scale-125"
-                  : "bg-gray-300 dark:bg-gray-600 hover:bg-[#5BB080] dark:hover:bg-[#5BB080]"
+                  ? "bg-brand-navy scale-125"
+                  : "bg-gray-300 dark:bg-gray-600 hover:bg-brand-mint dark:hover:bg-brand-mint"
               }`}
             />
           ))}
@@ -422,7 +422,7 @@ export default function Home() {
       >
         <div className="max-w-3xl space-y-4 z-10">
           <DNAHelix />
-          <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl text-[#373C7B] reveal">
+          <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl text-brand-navy reveal">
             Advanced Cancer Prediction Platform
           </h1>
           <p className="mx-auto max-w-[600px] text-muted-foreground md:text-lg reveal">
@@ -434,7 +434,7 @@ export default function Home() {
             <Button
               asChild
               size="default"
-              className="bg-[#373C7B] hover:bg-[#2A2E5E] text-white"
+              className="bg-brand-navy hover:bg-brand-navy-800 text-white"
             >
               <Link href="/documentation">
                 View Documentation
@@ -445,7 +445,7 @@ export default function Home() {
               asChild
               size="default"
               variant="outline"
-              className="border-[#5BB080] text-[#5BB080] hover:bg-[#5BB080]/10"
+              className="border-brand-mint text-brand-mint hover:bg-brand-mint/10"
             >
               <Link href="/chatbot">
                 Try the Chatbot
@@ -458,7 +458,7 @@ export default function Home() {
         <div className="absolute bottom-10 w-full flex justify-center">
           <button
             onClick={() => initiateScrollToSection(1)}
-            className="text-muted-foreground hover:text-[#373C7B] transition-colors duration-300 flex flex-col items-center"
+            className="text-muted-foreground hover:text-brand-navy transition-colors duration-300 flex flex-col items-center"
           >
             <span className="mb-2">Explore More</span>
             <ChevronDown className="animate-bounce h-6 w-6" />
@@ -488,16 +488,16 @@ export default function Home() {
       {/* ───────── Documentation ───────── */}
       <section
         ref={(el) => (sectionRefs.current[1] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-white to-[#E9F7F1] dark:from-gray-950 dark:to-[#1E3A2D]"
+        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-white to-brand-mint-50 dark:from-gray-950 dark:to-brand-navy-900"
       >
         <div className="max-w-3xl w-full text-center space-y-4">
           <div className="flex justify-center mb-2 reveal">
-            <div className="bg-[#373C7B]/10 p-3 rounded-full">
-              <BookOpen className="h-10 w-10 text-[#373C7B]" />
+            <div className="bg-brand-navy/10 p-3 rounded-full">
+              <BookOpen className="h-10 w-10 text-brand-navy" />
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold text-[#373C7B] reveal">
+          <h2 className="text-3xl font-bold text-brand-navy reveal">
             Comprehensive Documentation
           </h2>
 
@@ -510,27 +510,27 @@ export default function Home() {
             {[
               {
                 title: "Getting Started",
-                icon: <FileText className="h-6 w-6 text-[#373C7B]" />,
+                icon: <FileText className="h-6 w-6 text-brand-navy" />,
                 description: "Learn the basics and set up your account.",
               },
               {
                 title: "API Reference",
-                icon: <Database className="h-6 w-6 text-[#373C7B]" />,
+                icon: <Database className="h-6 w-6 text-brand-navy" />,
                 description: "Integrate our tools into your systems.",
               },
               {
                 title: "Tutorials",
-                icon: <BookOpen className="h-6 w-6 text-[#373C7B]" />,
+                icon: <BookOpen className="h-6 w-6 text-brand-navy" />,
                 description: "Step-by-step guides for common use cases.",
               },
             ].map((item, idx) => (
               <div
                 key={idx}
-                className="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-md hover:shadow-lg transition-shadow border border-[#5BB080]/20 dark:border-gray-700 reveal"
+                className="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-md hover:shadow-lg transition-shadow border border-brand-mint/20 dark:border-gray-700 reveal"
                 data-delay={idx + 1}
               >
                 <div className="flex justify-center mb-2">{item.icon}</div>
-                <h3 className="text-base font-bold mb-1 text-[#373C7B]">
+                <h3 className="text-base font-bold mb-1 text-brand-navy">
                   {item.title}
                 </h3>
                 <p className="text-xs text-muted-foreground mb-2">
@@ -538,7 +538,7 @@ export default function Home() {
                 </p>
                 <Button
                   variant="ghost"
-                  className="text-[#5BB080] hover:text-[#5BB080]/80 hover:bg-[#5BB080]/10 p-0 text-sm"
+                  className="text-brand-mint hover:text-brand-mint/80 hover:bg-brand-mint/10 p-0 text-sm"
                 >
                   Learn more →
                 </Button>
@@ -549,7 +549,7 @@ export default function Home() {
           <Button
             asChild
             size="default"
-            className="bg-[#373C7B] hover:bg-[#2A2E5E] text-white mt-6 reveal"
+            className="bg-brand-navy hover:bg-brand-navy-800 text-white mt-6 reveal"
             data-delay="4"
           >
             <Link href="/documentation">
@@ -563,16 +563,16 @@ export default function Home() {
       {/* ───────── Chatbot ───────── */}
       <section
         ref={(el) => (sectionRefs.current[2] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-[#E9F7F1] to-white dark:from-[#1E3A2D] dark:to-gray-950"
+        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-brand-mint-50 to-white dark:from-brand-navy-900 dark:to-gray-950"
       >
         <div className="max-w-3xl w-full text-center space-y-4">
           <div className="flex justify-center mb-2 reveal">
-            <div className="bg-[#5BB080]/20 p-3 rounded-full">
-              <MessageSquare className="h-10 w-10 text-[#5BB080]" />
+            <div className="bg-brand-mint/20 p-3 rounded-full">
+              <MessageSquare className="h-10 w-10 text-brand-mint" />
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold text-[#373C7B] reveal">
+          <h2 className="text-3xl font-bold text-brand-navy reveal">
             AI-Powered Chatbot
           </h2>
 
@@ -581,7 +581,7 @@ export default function Home() {
             answer your research questions.
           </p>
 
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-[#5BB080]/20 dark:border-gray-700 p-3 mt-5 max-w-xl mx-auto reveal" data-delay="2">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-brand-mint/20 dark:border-gray-700 p-3 mt-5 max-w-xl mx-auto reveal" data-delay="2">
             <div
               className="flex flex-col space-y-2 max-h-48 overflow-y-auto"
               id="chat-messages"
@@ -591,12 +591,12 @@ export default function Home() {
                 <input
                   type="text"
                   placeholder="Try the full chatbot to ask questions..."
-                  className="flex-1 px-3 py-1 text-sm rounded-md border border-[#5BB080]/30 dark:border-gray-600 bg-transparent focus:outline-none focus:ring-1 focus:ring-[#5BB080]"
+                  className="flex-1 px-3 py-1 text-sm rounded-md border border-brand-mint/30 dark:border-gray-600 bg-transparent focus:outline-none focus:ring-1 focus:ring-brand-mint"
                   disabled
                 />
                 <Button
                   size="sm"
-                  className="text-xs py-1 px-2 bg-[#5BB080] hover:bg-[#4A9A6F] text-white"
+                  className="text-xs py-1 px-2 bg-brand-mint hover:bg-brand-mint-700 text-white"
                   disabled
                 >
                   Send
@@ -609,7 +609,7 @@ export default function Home() {
           <Button
             asChild
             size="default"
-            className="bg-[#5BB080] hover:bg-[#4A9A6F] text-white mt-5 reveal"
+            className="bg-brand-mint hover:bg-brand-mint-700 text-brand-navy mt-5 reveal"
             data-delay="3"
           >
             <Link href="/chatbot">
@@ -623,16 +623,16 @@ export default function Home() {
       {/* ───────── Upload ───────── */}
       <section
         ref={(el) => (sectionRefs.current[3] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-white to-[#E9F7F1] dark:from-gray-950 dark:to-[#1E3A2D]"
+        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-white to-brand-mint-50 dark:from-gray-950 dark:to-brand-navy-900"
       >
         <div className="max-w-3xl w-full text-center space-y-4">
           <div className="flex justify-center mb-2 reveal">
-            <div className="bg-[#FF7E8B]/10 p-3 rounded-full">
-              <Upload className="h-10 w-10 text-[#FF7E8B]" />
+            <div className="bg-brand-pink/10 p-3 rounded-full">
+              <Upload className="h-10 w-10 text-brand-pink" />
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold text-[#373C7B] reveal">
+          <h2 className="text-3xl font-bold text-brand-navy reveal">
             Upload and Analyze
           </h2>
 
@@ -645,17 +645,17 @@ export default function Home() {
           </p>
 
           <div
-            className="border-2 border-dashed border-[#5BB080]/30 dark:border-gray-700 rounded-xl p-4 text-center hover:border-[#5BB080] hover:bg-[#5BB080]/5 transition-colors max-w-xl mx-auto mt-5 reveal"
+            className="border-2 border-dashed border-brand-mint/30 dark:border-gray-700 rounded-xl p-4 text-center hover:border-brand-mint hover:bg-brand-mint/5 transition-colors max-w-xl mx-auto mt-5 reveal"
             data-delay="2"
           >
             <Upload className="h-8 w-8 mx-auto text-gray-400 dark:text-gray-500 mb-3" />
-            <h3 className="text-base font-medium mb-1 text-[#373C7B]">
+            <h3 className="text-base font-medium mb-1 text-brand-navy">
               Drag and drop your files
             </h3>
             <p className="text-muted-foreground text-sm mb-3">or</p>
             <Button
               size="sm"
-              className="relative bg-[#FF7E8B] hover:bg-[#E06A76] text-white"
+              className="relative bg-brand-pink hover:bg-brand-pink-700 text-white"
             >
               Browse Files
               <input
@@ -687,7 +687,7 @@ export default function Home() {
               },
             ].map((f, idx) => (
               <div key={idx} className="p-2 reveal" data-delay={idx + 1}>
-                <h3 className="text-base font-medium mb-1 text-[#373C7B]">
+                <h3 className="text-base font-medium mb-1 text-brand-navy">
                   {f.title}
                 </h3>
                 <p className="text-xs text-muted-foreground">{f.description}</p>
@@ -698,7 +698,7 @@ export default function Home() {
           <Button
             asChild
             size="default"
-            className="bg-[#FF7E8B] hover:bg-[#E06A76] text-white mt-5 reveal"
+            className="bg-brand-pink hover:bg-brand-pink-700 text-white mt-5 reveal"
             data-delay="3"
           >
             <Link href="/upload">
@@ -712,16 +712,16 @@ export default function Home() {
       {/* ───────── About ───────── */}
       <section
         ref={(el) => (sectionRefs.current[4] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-[#E9F7F1] to-white dark:from-[#1E3A2D] dark:to-gray-950"
+        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-brand-mint-50 to-white dark:from-brand-navy-900 dark:to-gray-950"
       >
         <div className="max-w-3xl w-full text-center space-y-4">
           <div className="flex justify-center mb-2 reveal">
-            <div className="bg-[#F2CC4D]/20 p-3 rounded-full">
-              <Users className="h-10 w-10 text-[#F2CC4D]" />
+            <div className="bg-brand-yellow/20 p-3 rounded-full">
+              <Users className="h-10 w-10 text-brand-yellow" />
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold text-[#373C7B] reveal">
+          <h2 className="text-3xl font-bold text-brand-navy reveal">
             About Our Platform
           </h2>
 
@@ -750,15 +750,15 @@ export default function Home() {
             ].map((card, idx) => (
               <div
                 key={idx}
-                className="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-md border border-[#5BB080]/20 dark:border-gray-700 reveal"
+                className="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-md border border-brand-mint/20 dark:border-gray-700 reveal"
                 data-delay={idx + 1}
               >
-                <h3 className="text-lg font-bold mb-1 text-[#373C7B]">
+                <h3 className="text-lg font-bold mb-1 text-brand-navy">
                   {card.title}
                 </h3>
                 <p className="text-xs text-muted-foreground">{card.content}</p>
                 <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <h4 className="font-medium mb-1 text-xs text-[#5BB080]">
+                  <h4 className="font-medium mb-1 text-xs text-brand-mint">
                     {idx === 0 ? "Key Goals:" : "Technical Highlights:"}
                   </h4>
                   <ul className="space-y-1 text-xs text-muted-foreground text-left list-disc pl-5">
@@ -779,7 +779,7 @@ export default function Home() {
               { value: "24/7", label: "AI Support" },
             ].map((stat, idx) => (
               <div key={idx} className="p-2 reveal" data-delay={idx + 1}>
-                <div className="text-xl font-bold text-[#FF7E8B] mb-1">
+                <div className="text-xl font-bold text-brand-pink mb-1">
                   {stat.value}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -792,7 +792,7 @@ export default function Home() {
           <Button
             asChild
             size="default"
-            className="bg-[#F2CC4D] hover:bg-[#E5BE3D] text-[#373C7B] font-medium mt-5 reveal"
+            className="bg-brand-yellow hover:bg-brand-yellow-700 text-brand-navy font-medium mt-5 reveal"
             data-delay="4"
           >
             <Link href="/about">
@@ -843,7 +843,7 @@ export default function Home() {
         .typing-dots div {
           width: 6px;
           height: 6px;
-          background-color: #373c7b;
+          background-color: #21306F;
           border-radius: 50%;
           animation: typingAnimation 1.4s infinite ease-in-out;
         }
