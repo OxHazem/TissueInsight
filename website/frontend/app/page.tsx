@@ -247,42 +247,47 @@ export default function Home() {
       const convo = [
         {
           sender: "user" as const,
-          text:
-            "Can you explain how genetic mutations contribute to cancer development?",
-          delay: 500,
+          text: "Can you explain how genetic mutations contribute to cancer development?",
+          delay: 800,  // Slightly longer initial delay
         },
         {
           sender: "ai" as const,
-          text:
-            "Genetic mutations alter the normal function of genes that control cell growth and division. Key types include:\n- Oncogene activation (accelerates growth)\n- Tumor suppressor inactivation (removes controls)\n- DNA repair gene mutations (allows mutations to accumulate)",
+          text: "Genetic mutations alter the normal function of genes that control cell growth and division. Key types include:\n- Oncogene activation (accelerates growth)\n- Tumor suppressor inactivation (removes controls)\n- DNA repair gene mutations (allows mutations to accumulate)",
           typing: true,
-          delay: 1000,
+          delay: 2000,  // Longer thinking time before response
+          typingSpeed: 40,  // Slower typing speed
         },
         {
           sender: "user" as const,
-          text:
-            "What specific markers does your model look for in breast cancer?",
-          delay: 3000,
+          text: "What specific markers does your model look for in breast cancer?",
+          delay: 8000,  // Longer pause before next question
         },
         {
           sender: "ai" as const,
-          text:
-            "Our breast cancer analysis examines several key genetic markers including:\n- BRCA1/BRCA2 mutations\n- HER2 amplification status\n- Hormone receptor expression (ER/PR)\n- PIK3CA mutations\n- TP53 mutations",
+          text: "Our breast cancer analysis examines several key genetic markers including:\n- BRCA1/BRCA2 mutations\n- HER2 amplification status\n- Hormone receptor expression (ER/PR)\n- PIK3CA mutations\n- TP53 mutations",
           typing: true,
-          delay: 1000,
+          delay: 3500,  // Longer thinking time
+          typingSpeed: 30,  // Even slower typing for complex info
         },
         {
           sender: "user" as const,
           text: "How accurate is your prediction model?",
-          delay: 4000,
+          delay: 6000,  // Longer pause before final question
         },
         {
           sender: "ai" as const,
-          text:
-            "Our deep learning model achieves 96.8% accuracy in clinical validation studies, with a false positive rate of just 2.3%. It analyzes over 500 biomarkers simultaneously for comprehensive risk assessment.",
+          text: "Our deep learning model achieves 96.8% accuracy in clinical validation studies, with a false positive rate of just 2.3%. It analyzes over 500 biomarkers simultaneously for comprehensive risk assessment.",
           typing: true,
-          delay: 1000,
+          delay: 8000,
+          typingSpeed: 35,
         },
+        {
+          sender: "ai" as const,
+          text: "Would you like me to explain any of these points in more detail?",
+          typing: true,
+          delay: 7000,  // Additional follow-up
+          typingSpeed: 40,
+        }
       ];
       const container = document.getElementById("chat-messages");
       if (container) container.innerHTML = "";
