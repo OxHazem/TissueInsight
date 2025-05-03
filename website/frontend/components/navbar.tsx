@@ -20,7 +20,7 @@ export default function Navbar() {
       <div className="container flex h-16 items-center">
         <div className="mr-4 flex items-center gap-2">
           <DNA className="h-6 w-6 text-primary" />
-          <span className="hidden font-bold sm:inline-block">Gene Analysis</span>
+          <span className="hidden font-bold sm:inline-block">TissueInsight</span>
         </div>
         <nav className="flex items-center space-x-4 lg:space-x-6 mx-6">
           {navItems.map((item) => (

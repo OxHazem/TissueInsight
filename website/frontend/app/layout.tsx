@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "Gene Analysis Model",
-  description: "Advanced gene analysis platform with AI-powered insights",
+  description: "Advanced gene analysis and cancer prediction platform with AI-powered insights",
     generator: 'v0.dev'
 }
 

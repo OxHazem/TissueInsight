@@ -1,7 +1,11 @@
+from dotenv import load_dotenv
 import os
 
+load_dotenv()
+
+
 # API keys
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 # App configuration
 APP_TITLE = "Cancer Prediction RAG Application"
@@ -14,8 +18,9 @@ ALLOW_CREDENTIALS = True
 ALLOW_METHODS = ["*"]
 ALLOW_HEADERS = ["*"]
 
-GEMINI_DEFAULT_MODEL = "gemini-pro"
-GEMINI_PREFERRED_MODELS = ["gemini-1.5-pro", "gemini-pro"]
+# GEMINI_PREFERRED_MODELS = ["gemini-1.5-pro", "gemini-pro"]
+GEMINI_DEFAULT_MODEL = "gemini-1.5-flash"
+GEMINI_PREFERRED_MODELS = ["gemini-1.5-flash"]
 
 # Gemini safety settings
 GEMINI_SAFETY_SETTINGS = {

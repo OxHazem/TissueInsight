@@ -8,7 +8,7 @@ export default function Documentation() {
       <div className="space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle>Introduction to Gene Analysis Model</CardTitle>
+            <CardTitle>Introduction to TissueInsight</CardTitle>
             <CardDescription>Overview of our platform and capabilities</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
