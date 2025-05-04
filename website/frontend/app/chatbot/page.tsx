@@ -3,44 +3,21 @@
 import type React from "react"
 
 import { useState, useRef, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Paperclip, Send, FileText, ChevronRight, ChevronLeft, X, BarChart, ChevronDown } from "lucide-react"
-import { cn } from "@/lib/utils"
-import ChatMessage from "@/components/chat-message"
+import { cn, getNumericValue } from "@/lib/utils"
+import { motion, AnimatePresence } from "framer-motion"
+import type { Message, FileUpload, Report } from "@/types"
+import ChatSection from "@/components/chat-section"
+import ReportDisplay from "@/components/report-display"
+import MinimizedReport from "@/components/minimized-report"
 
-type Message = {
-  id: string
-  role: "user" | "assistant" | "system"
-  content: string
-  timestamp: Date
-}
-
-type FileUpload = {
-  id: string
-  name: string
-  status: "uploading" | "success" | "error"
-  error?: string
-}
-
-// Report data type
-type ReportSummary = {
-  positive_count: number;
-  total_spots: number;
-  positive_percentage: number;
-  threshold_applied: number;
-  high_confidence_count: number;
-}
-
-// Extended report type to include file info
-type Report = {
-  id: string;
-  fileName: string;
-  timestamp: Date;
-  data: ReportSummary;
-}
+// Sample quick questions
+const quickQuestions = [
+  "What does the positive percentage mean?",
+  "How is the confidence threshold determined?",
+  "Explain the high confidence spots",
+  "What genes are most prevalent?",
+  "Compare this to typical results",
+]
 
 // API URLs for backend
 const API_URL = "http://localhost:8000" // Your FastAPI backend URL
@@ -51,7 +28,7 @@ export default function Chatbot() {
       id: "welcome",
       role: "assistant",
       content:
-        "Welcome to the Gene Analysis Chatbot. You can upload a CSV file with your genetic data and ask questions about it.",
+        "# Welcome to the Gene Analysis Chatbot 👋\n\nI can help you analyze and understand your genetic data. To get started:\n\n1. **Upload a CSV file** with your genetic data\n2. **Ask questions** about the analysis results\n3. **View reports** with detailed visualizations\n\nTry uploading a file to begin!",
       timestamp: new Date(),
     },
   ])
@@ -63,30 +40,28 @@ export default function Chatbot() {
   const [isReportMinimized, setIsReportMinimized] = useState(false)
   const [isReportVisible, setIsReportVisible] = useState(false)
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`) // Add session ID
+  const [animationState, setAnimationState] = useState("initial") // For animations
+  const [colorTheme, setColorTheme] = useState("blue") // blue, purple, teal
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   // Get current report data
-  const currentReport = reports.find(report => report.id === currentReportId) || null;
-  
+  const currentReport = reports.find((report) => report.id === currentReportId) || null
+
   // Effect to handle animation timing for report visibility
   useEffect(() => {
     if (reports.length > 0 && !isReportVisible) {
-      setIsReportVisible(true);
+      setIsReportVisible(true)
+      setAnimationState("enter")
     } else if (reports.length === 0 && isReportVisible) {
       // Add delay before hiding to allow exit animation
+      setAnimationState("exit")
       const timer = setTimeout(() => {
-        setIsReportVisible(false);
-      }, 300);
-      return () => clearTimeout(timer);
+        setIsReportVisible(false)
+      }, 500)
+      return () => clearTimeout(timer)
     }
-  }, [reports, isReportVisible]);
-
-  // Scroll to bottom when messages change
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages, fileUploads])
+  }, [reports, isReportVisible])
 
   const handleSendMessage = async () => {
     if (!input.trim()) return
@@ -144,12 +119,17 @@ export default function Chatbot() {
     }
   }
 
+  const handleQuickQuestion = (question: string) => {
+    setInput(question)
+  }
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
 
     // Check if file is CSV
     if (!file.name.endsWith(".csv")) {
+      // Add visual feedback for error
       setFileUploads((prev) => [
         ...prev,
         {
@@ -159,6 +139,21 @@ export default function Chatbot() {
           error: "Only CSV files are supported",
         },
       ])
+
+      // Add error message with animation
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        role: "assistant",
+        content: `Sorry, I can only process CSV files. The file "${file.name}" is not supported.`,
+        timestamp: new Date(),
+      }
+      setMessages((prev) => [...prev, errorMessage])
+
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
+
       return
     }
 
@@ -174,7 +169,7 @@ export default function Chatbot() {
       },
     ])
 
-    // Add user message about file upload
+    // Add user message about file upload with animation
     const userMessage: Message = {
       id: `file-${fileId}`,
       role: "user",
@@ -185,6 +180,15 @@ export default function Chatbot() {
     setIsLoading(true)
 
     try {
+      // Show uploading animation
+      const uploadingMessage: Message = {
+        id: `uploading-${fileId}`,
+        role: "assistant",
+        content: `Processing ${file.name}...`,
+        timestamp: new Date(),
+      }
+      setMessages((prev) => [...prev, uploadingMessage])
+
       const formData = new FormData()
       formData.append("file", file)
       formData.append("session_id", sessionId)
@@ -198,67 +202,80 @@ export default function Chatbot() {
         throw new Error(`Failed to upload file: ${response.statusText}`)
       }
 
+      // Remove the uploading message
+      setMessages((prev) => prev.filter((msg) => msg.id !== `uploading-${fileId}`))
+
       const data = await response.json()
-      console.log("Raw API response:", data);
-      
+      console.log("Raw API response:", data)
+
       // Store the report data from the prediction object
       if (data.prediction) {
-        console.log("Prediction data:", data.prediction);
+        console.log("Prediction data:", data.prediction)
 
         // Extract summary from prediction with flexible property name handling
         const extractSummaryData = () => {
           // For FastAPI structured response with summary object
           if (data.prediction.summary) {
-            console.log("Found summary object in prediction");
-            const summaryObj = data.prediction.summary;
+            console.log("Found summary object in prediction")
+            const summaryObj = data.prediction.summary
             return {
               positive_count: Number(summaryObj.positive_count || 0),
               total_spots: Number(summaryObj.total_spots || 0),
               positive_percentage: Number(summaryObj.positive_percentage || 0),
               threshold_applied: Number(summaryObj.threshold_applied || 0.3),
-              high_confidence_count: Number(summaryObj.high_confidence_count || 0)
-            };
+              high_confidence_count: Number(summaryObj.high_confidence_count || 0),
+            }
           }
-          
+
           // Handle different property naming conventions
           return {
-            positive_count: getNumericValue(data.prediction, [
-              'positive_count', 'positiveCount', 'num_positive', 'numPositive'
-            ]) || 0,
-            total_spots: getNumericValue(data.prediction, [
-              'total_spots', 'totalSpots', 'num_spots', 'numSpots', 'total'
-            ]) || 0,
-            positive_percentage: getNumericValue(data.prediction, [
-              'positive_percentage', 'positivePercentage', 'percent_positive', 'percentPositive'
-            ]) || 0,
-            threshold_applied: getNumericValue(data.prediction, [
-              'threshold_applied', 'thresholdApplied', 'threshold', 'confidence_threshold'
-            ]) || 0.3,
-            high_confidence_count: getNumericValue(data.prediction, [
-              'high_confidence_count', 'highConfidenceCount', 'high_conf', 'highConf'
-            ]) || 0
-          };
-        };
+            positive_count:
+              getNumericValue(data.prediction, ["positive_count", "positiveCount", "num_positive", "numPositive"]) || 0,
+            total_spots:
+              getNumericValue(data.prediction, ["total_spots", "totalSpots", "num_spots", "numSpots", "total"]) || 0,
+            positive_percentage:
+              getNumericValue(data.prediction, [
+                "positive_percentage",
+                "positivePercentage",
+                "percent_positive",
+                "percentPositive",
+              ]) || 0,
+            threshold_applied:
+              getNumericValue(data.prediction, [
+                "threshold_applied",
+                "thresholdApplied",
+                "threshold",
+                "confidence_threshold",
+              ]) || 0.3,
+            high_confidence_count:
+              getNumericValue(data.prediction, [
+                "high_confidence_count",
+                "highConfidenceCount",
+                "high_conf",
+                "highConf",
+              ]) || 0,
+          }
+        }
 
-        const summary = extractSummaryData();
-        console.log("Extracted summary data:", summary);
-        
+        const summary = extractSummaryData()
+        console.log("Extracted summary data:", summary)
+
         // Create new report object
         const newReport = {
           id: fileId,
           fileName: file.name,
           timestamp: new Date(),
-          data: summary
-        };
-        
-        // Add to reports array
-        setReports(prev => [...prev, newReport]);
-        
+          data: summary,
+        }
+
+        // Add to reports array with animation
+        setReports((prev) => [...prev, newReport])
+
         // Set as current report
-        setCurrentReportId(fileId);
-        
+        setCurrentReportId(fileId)
+
         // Make sure report is visible when first loaded
-        setIsReportMinimized(false); 
+        setIsReportMinimized(false)
       }
 
       // Update file status to success
@@ -268,11 +285,12 @@ export default function Chatbot() {
       const assistantMessage: Message = {
         id: Date.now().toString(),
         role: "assistant",
-        content: data.message || `I've successfully processed your file ${file.name}. You can now ask questions about the genetic data it contains.`,
+        content:
+          data.message ||
+          `## Analysis Complete! 🧬\n\nI've successfully processed your file **${file.name}**.\n\nThe analysis shows:\n- **${data.prediction.summary.positive_count}** positive spots\n- **${data.prediction.summary.positive_percentage.toFixed(1)}%** positive rate\n- **${data.prediction.summary.high_confidence_count}** high confidence matches\n\nYou can now ask questions about the genetic data or check the detailed report panel.`,
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, assistantMessage])
-      
     } catch (error) {
       console.error("Error uploading file:", error)
 
@@ -307,266 +325,145 @@ export default function Chatbot() {
     }
   }
 
-  // Helper function to get numeric value from an object using multiple possible property names
-  const getNumericValue = (obj: any, propertyNames: string[]): number | undefined => {
-    for (const name of propertyNames) {
-      if (obj[name] !== undefined && obj[name] !== null) {
-        const value = Number(obj[name]);
-        return isNaN(value) ? undefined : value;
-      }
-    }
-    return undefined;
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      handleSendMessage()
-    }
-  }
-
   const toggleReportVisibility = () => {
-    setIsReportMinimized(!isReportMinimized);
+    setIsReportMinimized(!isReportMinimized)
   }
 
   const handleReportChange = (reportId: string) => {
-    setCurrentReportId(reportId);
-  }
-
-  // Format date for display
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    }).format(date);
-  }
-  
-  // Component for Report Display
-  const ReportDisplay = ({ report }: { report: Report }) => {
-    const { data, fileName, timestamp } = report;
-    
-    return (
-      <Card className="h-[calc(100vh-10rem)] flex flex-col overflow-hidden border-muted/30 relative">
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="absolute right-2 top-2 z-10"
-          onClick={toggleReportVisibility}
-        >
-          {isReportMinimized ? <ChevronLeft className="h-4 w-4" /> : <X className="h-4 w-4" />}
-        </Button>
-        
-        <div className="p-4 flex-1 overflow-y-auto">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-            <BarChart className="h-5 w-5" /> 
-            Gene Analysis Report
-          </h2>
-          
-          {/* Report selector */}
-          <div className="mb-6">
-            <label className="text-sm text-muted-foreground mb-1 block">Select Report</label>
-            <Select value={currentReportId || undefined} onValueChange={handleReportChange}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Choose a report" />
-              </SelectTrigger>
-              <SelectContent>
-                {reports.map(report => (
-                  <SelectItem key={report.id} value={report.id}>
-                    {report.fileName} ({formatDate(report.timestamp)})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              {reports.length} report{reports.length !== 1 ? 's' : ''} available
-            </p>
-          </div>
-          
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Summary Statistics</h3>
-              <div className="grid grid-cols-1 gap-4">
-                <div className="bg-muted/30 rounded-lg p-4">
-                  <p className="text-sm text-muted-foreground">Positive Spots</p>
-                  <p className="text-2xl font-bold">{data.positive_count}</p>
-                </div>
-                
-                <div className="bg-muted/30 rounded-lg p-4">
-                  <p className="text-sm text-muted-foreground">Total Analyzed</p>
-                  <p className="text-2xl font-bold">{data.total_spots}</p>
-                </div>
-                
-                <div className="bg-primary/10 rounded-lg p-4">
-                  <p className="text-sm text-muted-foreground">Positive Percentage</p>
-                  <p className="text-2xl font-bold">{data.positive_percentage.toFixed(2)}%</p>
-                </div>
-              </div>
-            </div>
-            
-            <div>
-              <h3 className="text-lg font-semibold mb-2">Analysis Details</h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Confidence Threshold:</span>
-                  <span>{data.threshold_applied.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">High Confidence Spots:</span>
-                  <span>{data.high_confidence_count}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">High Confidence Rate:</span>
-                  <span>
-                    {data.total_spots > 0 
-                      ? ((data.high_confidence_count / data.total_spots) * 100).toFixed(2) 
-                      : 0}%
-                  </span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="border-t pt-4 mt-6">
-              <p className="text-sm text-muted-foreground">
-                <span className="font-medium">File:</span> {fileName}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                <span className="font-medium">Analyzed:</span> {formatDate(timestamp)}
-              </p>
-            </div>
-            
-            <div className="mt-auto">
-              <p className="text-sm text-muted-foreground">
-                This analysis was performed using the gene expression data provided in your CSV file.
-                Ask the chatbot for more detailed insights or explanations about specific findings.
-              </p>
-            </div>
-          </div>
-        </div>
-      </Card>
-    )
-  }
-
-  // Mini version of the report when minimized
-  const MinimizedReport = () => {
-    return (
-      <Card className="border shadow-sm h-auto">
-        <Button 
-          variant="ghost" 
-          className="flex items-center gap-2 w-full h-auto py-3 justify-start px-4 rounded-md" 
-          onClick={toggleReportVisibility}
-        >
-          <BarChart className="h-5 w-5 shrink-0" />
-          <div className="flex flex-col items-start truncate">
-            <span className="text-sm font-semibold truncate w-full">Reports ({reports.length})</span>
-            {currentReport && (
-              <span className="text-xs text-muted-foreground truncate w-full">
-                {currentReport.data.positive_percentage.toFixed(2)}% positive
-              </span>
-            )}
-          </div>
-          <ChevronRight className="h-4 w-4 ml-auto shrink-0" />
-        </Button>
-      </Card>
-    )
+    setCurrentReportId(reportId)
   }
 
   return (
-    <div className="container max-w-7xl mx-auto py-6 px-4">
-      <div className="flex flex-col md:flex-row gap-6">
-        {/* Chat Section - Width adjusted based on report state */}
-        <div className={cn(
-          "transition-all duration-500 ease-in-out",
-          reports.length > 0 
-            ? (isReportMinimized ? "md:w-[calc(100%-200px)]" : "md:w-2/3") 
-            : "w-full"
-        )}>
-          <Card className="h-[calc(100vh-10rem)] flex flex-col overflow-hidden border-muted/30">
-            {/* Chat messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((message) => (
-                <ChatMessage key={message.id} message={message} />
-              ))}
-              {isLoading && (
-                <div className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 shrink-0 select-none items-center justify-center rounded-md border bg-primary text-primary-foreground">
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-current"></div>
-                  </div>
-                  <div className="rounded-lg border bg-muted/50 p-3">
-                    <div className="h-5 w-24 animate-pulse rounded bg-muted"></div>
-                  </div>
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input area */}
-            <div className="border-t p-4">
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" className="shrink-0" onClick={() => fileInputRef.current?.click()}>
-                  <Paperclip className="h-5 w-5" />
-                  <span className="sr-only">Attach file</span>
-                </Button>
-                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={handleFileUpload} />
-                <div className="relative flex-1">
-                  <Input
-                    placeholder="Ask a question about your genetic data..."
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    className="pr-10"
-                    disabled={isLoading}
-                  />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className={cn(
-                      "absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground",
-                      input.trim() && "text-primary",
-                    )}
-                    disabled={!input.trim() || isLoading}
-                    onClick={handleSendMessage}
-                  >
-                    <Send className="h-5 w-5" />
-                    <span className="sr-only">Send</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Card>
-        </div>
-        
-        {/* Report Section - Using CSS animations instead of framer-motion */}
-        {isReportVisible && (
-          <>
-            {isReportMinimized ? (
-              <div 
-                className={cn(
-                  "md:w-[200px] transition-all duration-300 ease-in-out flex self-start mt-4",
-                  reports.length > 0 
-                    ? "opacity-100 transform-none" 
-                    : "opacity-0 translate-x-10"
-                )}
-              >
-                <MinimizedReport />
-              </div>
-            ) : (
-              <div 
-                className={cn(
-                  "md:w-1/3 transition-all duration-300 ease-in-out",
-                  reports.length > 0
-                    ? "opacity-100 transform-none" 
-                    : "opacity-0 translate-x-20"
-                )}
-              >
-                {currentReport && <ReportDisplay report={currentReport} />}
-              </div>
+    <div className="container max-w-full mx-auto py-6 px-4 relative bg-gray-950 overflow-hidden">
+      <div className="flex flex-col md:flex-row gap-6 max-w-7xl mx-auto">
+        {/* Main content area with responsive layout adjustments */}
+        <div className="w-full flex flex-col md:flex-row gap-6">
+          {/* Chat Section - Width adjusted based on report state */}
+          <div
+            className={cn(
+              "transition-all duration-500 ease-in-out",
+              isReportVisible && !isReportMinimized 
+                ? "w-full md:w-2/3" 
+                : isReportVisible && isReportMinimized
+                  ? "w-full md:flex-1"
+                  : "w-full"
             )}
-          </>
-        )}
+          >
+            <ChatSection
+              messages={messages}
+              setMessages={setMessages}
+              isLoading={isLoading}
+              handleSendMessage={handleSendMessage}
+              handleFileUpload={handleFileUpload}
+              input={input}
+              setInput={setInput}
+              quickQuestions={quickQuestions}
+              handleQuickQuestion={handleQuickQuestion}
+              showQuickQuestions={reports.length > 0}
+            />
+          </div>
+
+          {/* Report Section - Using AnimatePresence for smoother transitions */}
+          <AnimatePresence>
+            {isReportVisible && (
+              <>
+                {isReportMinimized ? (
+                  <motion.div
+                    className="shrink-0 md:w-[220px] flex self-start mt-4"
+                    initial={{ opacity: 0, x: 50 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 50 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                  >
+                    <MinimizedReport
+                      reports={reports}
+                      currentReport={currentReport}
+                      toggleReportVisibility={toggleReportVisibility}
+                      colorTheme={colorTheme}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    className="shrink-0 w-full md:w-1/3"
+                    initial={{ opacity: 0, x: 50 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 50 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                  >
+                    {currentReport && (
+                      <ReportDisplay
+                        report={currentReport}
+                        isReportMinimized={isReportMinimized}
+                        toggleReportVisibility={toggleReportVisibility}
+                        reports={reports}
+                        handleReportChange={handleReportChange}
+                        colorTheme={colorTheme}
+                      />
+                    )}
+                  </motion.div>
+                )}
+              </>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
+
+      {/* Custom keyframe animations */}
+      <style jsx>{`
+        @keyframes slideIn {
+          from { transform: translateX(50px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+          from { transform: translateX(0); opacity: 1; }
+          to { transform: translateX(50px); opacity: 0; }
+        }
+        
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        
+        @keyframes pulse {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.05); }
+          100% { transform: scale(1); }
+        }
+        
+        @keyframes float {
+          0% { transform: translateY(0px); }
+          50% { transform: translateY(-5px); }
+          100% { transform: translateY(0px); }
+        }
+        
+        @keyframes glow {
+          0% { box-shadow: 0 0 5px rgba(16, 185, 129, 0.2); }
+          50% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.4); }
+          100% { box-shadow: 0 0 5px rgba(16, 185, 129, 0.2); }
+        }
+        
+        .ease-out-expo {
+          transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .float-animation {
+          animation: float 3s ease-in-out infinite;
+        }
+        
+        .glow-animation {
+          animation: glow 2s ease-in-out infinite;
+        }
+        
+        .scrollbar-hide::-webkit-scrollbar {
+          display: none;
+        }
+        
+        .scrollbar-hide {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+      `}</style>
     </div>
   )
 }
