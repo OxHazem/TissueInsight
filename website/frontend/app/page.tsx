@@ -410,11 +410,10 @@ export default function Home() {
             <button
               key={index}
               onClick={() => initiateScrollToSection(index)}
-              className={`w-3 h-3 rounded-full transition-all duration-300 ${
-                activeSection === index
-                  ? "bg-brand-navy scale-125"
-                  : "bg-gray-300 dark:bg-gray-600 hover:bg-brand-mint dark:hover:bg-brand-mint"
-              }`}
+              className={`w-3 h-3 rounded-full transition-all duration-300 ${activeSection === index
+                ? "bg-brand-navy scale-125"
+                : "bg-gray-300 dark:bg-gray-600 hover:bg-brand-mint dark:hover:bg-brand-mint"
+                }`}
             />
           ))}
         </div>
@@ -423,9 +422,9 @@ export default function Home() {
       {/* ───────── Hero ───────── */}
       <section
         ref={(el) => (sectionRefs.current[0] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 text-center relative overflow-hidden"
+        className="snap-start min-h-[90vh] h-[90dvh] flex flex-col items-center justify-center px-4 text-center relative overflow-hidden"
       >
-        <div className="max-w-3xl space-y-4 z-10">
+        <div className="max-w-3xl space-y-3 z-10"> {/* reduced space-y-4 to space-y-3 */}
           <DNAHelix />
           <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl text-brand-navy reveal">
             Advanced Cancer Prediction Platform
@@ -460,7 +459,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="absolute bottom-10 w-full flex justify-center">
+        <div className="absolute bottom-6 w-full flex justify-center"> {/* changed from bottom-10 to bottom-6 */}
           <button
             onClick={() => initiateScrollToSection(1)}
             className="text-muted-foreground hover:text-brand-navy transition-colors duration-300 flex flex-col items-center"
