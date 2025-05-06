@@ -567,30 +567,30 @@ export default function Home() {
       {/* ───────── Chatbot ───────── */}
       <section
         ref={(el) => (sectionRefs.current[2] = el!)}
-        className="snap-start min-h-screen h-[100dvh] flex flex-col items-center justify-center px-4 py-8 bg-gradient-to-b from-brand-mint-50 to-white dark:from-brand-navy-900 dark:to-gray-950"
+        className="snap-start flex flex-col items-center justify-center px-4 pt-20 pb-8 bg-gradient-to-b from-brand-mint-50 to-white dark:from-brand-navy-900 dark:to-gray-950"
       >
-        <div className="max-w-3xl w-full text-center space-y-4">
-          <div className="flex justify-center mb-2 reveal">
-            <div className="bg-brand-mint/20 p-3 rounded-full">
-              <MessageSquare className="h-10 w-10 text-brand-mint" />
+        <div className="max-w-3xl w-full text-center space-y-3">
+          <div className="flex justify-center mb-1 reveal">
+            <div className="bg-brand-mint/20 p-2 rounded-full">
+              <MessageSquare className="h-8 w-8 text-brand-mint" />
             </div>
           </div>
 
-          <h2 className="text-3xl font-bold text-brand-navy reveal">
+          <h2 className="text-2xl font-bold text-brand-navy reveal">
             AI-Powered Chatbot
           </h2>
 
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto reveal" data-delay="1">
+          <p className="text-base text-muted-foreground max-w-2xl mx-auto reveal" data-delay="1">
             Interact with our advanced AI assistant to analyze genomic data and
             answer your research questions.
           </p>
 
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-brand-mint/20 dark:border-gray-700 p-3 mt-5 max-w-xl mx-auto reveal" data-delay="2">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-brand-mint/20 dark:border-gray-700 p-3 mt-3 max-w-xl mx-auto reveal" data-delay="2">
             <div
-              className="flex flex-col space-y-2 max-h-48 overflow-y-auto"
+              className="flex flex-col space-y-2 h-[250px] overflow-y-auto"
               id="chat-messages"
             />
-            <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
+            <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -613,7 +613,7 @@ export default function Home() {
           <Button
             asChild
             size="default"
-            className="bg-brand-mint hover:bg-brand-mint-700 text-brand-navy mt-5 reveal"
+            className="bg-brand-mint hover:bg-brand-mint-700 text-brand-navy mt-3 reveal"
             data-delay="3"
           >
             <Link href="/chatbot">

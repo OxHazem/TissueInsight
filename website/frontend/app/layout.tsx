@@ -31,11 +31,10 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.className} bg-background min-h-screen`}>
-        <ThemeProvider 
-          attribute="class" 
-          defaultTheme="dark" 
-          enableSystem={false} 
-          forcedTheme="dark"
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem={true}
         >
           <div className="flex flex-col min-h-screen">
             {showNavbar && <Navbar />}

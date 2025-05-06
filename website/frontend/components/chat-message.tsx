@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { cn } from "@/lib/utils"
-import { User, Bot, Sparkles, MessageSquare, FileText, Code, LinkIcon } from "lucide-react"
+import { User, Bot, Sparkles, MessageSquare, FileText, Code, LinkIcon, Terminal } from "lucide-react"
 import { motion } from "framer-motion"
 import ReactMarkdown from "react-markdown"
 import type { Message } from "@/types"
@@ -10,9 +10,16 @@ import type { Message } from "@/types"
 interface ChatMessageProps {
   message: Message
   index?: number
+  className?: string
+  extraContent?: React.ReactNode
 }
 
-const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
+const ChatMessage: React.FC<ChatMessageProps> = ({
+  message,
+  index = 0,
+  className,
+  extraContent
+}) => {
   // Format timestamp
   const formatTime = (date: Date) => {
     return new Intl.DateTimeFormat("en-US", {
@@ -24,6 +31,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
   // Determine if the message is from the user or the assistant
   const isUser = message.role === "user"
   const isSystem = message.role === "system"
+  const isCoderMode = message.isCoderMode && !isUser
 
   // Animation variants
   const containerVariants = {
@@ -95,7 +103,9 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
               ? "bg-gradient-to-br from-gray-700 to-gray-800 text-gray-100"
               : isFileUpload
                 ? "bg-gradient-to-br from-emerald-600 to-emerald-800 text-white"
-                : "bg-gradient-to-br from-blue-600 to-indigo-800 text-white",
+                : isCoderMode
+                  ? "bg-gradient-to-br from-indigo-600 to-indigo-900 text-white"
+                  : "bg-gradient-to-br from-blue-600 to-indigo-800 text-white",
           )}
           variants={iconVariants}
           whileHover={{ scale: 1.05, transition: { duration: 0.2 } }}
@@ -104,6 +114,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
             <MessageSquare className="h-5 w-5" />
           ) : isFileUpload ? (
             <FileText className="h-5 w-5" />
+          ) : isCoderMode ? (
+            <Terminal className="h-5 w-5" />
           ) : containsCode ? (
             <Code className="h-5 w-5" />
           ) : (
@@ -134,14 +146,32 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
           isUser
             ? "bg-gradient-to-br from-blue-600 to-indigo-700 text-white"
             : isSystem
-              ? "bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-700 text-gray-200"
+              ? "bg-card border border-border text-foreground"
               : isFileUpload
-                ? "bg-gradient-to-br from-gray-800 to-gray-900 border border-emerald-900 text-gray-200"
-                : "bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-700 text-gray-200",
+                ? "bg-card border border-emerald-900 text-foreground"
+                : isCoderMode
+                  ? "bg-card border border-indigo-800/40 text-foreground"
+                  : "bg-card border border-border text-foreground",
+          className
         )}
         variants={contentVariants}
         whileHover={{ scale: 1.01, transition: { duration: 0.2 } }}
       >
+        {/* Coder Mode badge or any extra content */}
+        {extraContent && (
+          <div className="mb-2">
+            {extraContent}
+          </div>
+        )}
+
+        {/* For coder mode, we can include a special badge if no extraContent is provided */}
+        {isCoderMode && !extraContent && (
+          <div className="flex items-center gap-1.5 mb-2 text-xs font-medium text-indigo-400">
+            <Terminal className="h-3 w-3" />
+            <span>Coder Mode</span>
+          </div>
+        )}
+
         <div className={cn("prose prose-sm max-w-none prose-invert")}>
           <ReactMarkdown
             components={{
@@ -151,7 +181,11 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
                   <div
                     className={cn(
                       "rounded-md text-sm my-2 p-3 overflow-x-auto",
-                      isUser ? "bg-black/30" : "bg-black/50 text-gray-100",
+                      isUser
+                        ? "bg-black/30"
+                        : isCoderMode
+                          ? "bg-indigo-950/60 text-foreground"
+                          : "bg-black/50 text-foreground",
                     )}
                   >
                     <pre {...props}>
@@ -161,7 +195,17 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
                     </pre>
                   </div>
                 ) : (
-                  <code className={cn("bg-gray-700 px-1 py-0.5 rounded text-sm", isUser && "bg-black/20")} {...props}>
+                  <code
+                    className={cn(
+                      "px-1 py-0.5 rounded text-sm",
+                      isUser
+                        ? "bg-black/20"
+                        : isCoderMode
+                          ? "bg-indigo-900/50"
+                          : "bg-muted"
+                    )}
+                    {...props}
+                  >
                     {children}
                   </code>
                 )
@@ -170,8 +214,12 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
                 return (
                   <a
                     className={cn(
-                      "text-cyan-400 hover:text-cyan-300 flex items-center gap-1",
-                      isUser && "text-cyan-300 hover:text-cyan-200",
+                      "flex items-center gap-1",
+                      isUser
+                        ? "text-cyan-300 hover:text-cyan-200"
+                        : isCoderMode
+                          ? "text-indigo-400 hover:text-indigo-300"
+                          : "text-cyan-400 hover:text-cyan-300"
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -207,7 +255,14 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
               blockquote({ node, children }) {
                 return (
                   <blockquote
-                    className={cn("border-l-4 pl-3 italic my-2", isUser ? "border-blue-300" : "border-gray-600")}
+                    className={cn(
+                      "border-l-4 pl-3 italic my-2",
+                      isUser
+                        ? "border-blue-300"
+                        : isCoderMode
+                          ? "border-indigo-700"
+                          : "border-gray-600"
+                    )}
                   >
                     {children}
                   </blockquote>
@@ -221,7 +276,13 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
                 )
               },
               thead({ node, children }) {
-                return <thead className={isUser ? "bg-black/20" : "bg-gray-800"}>{children}</thead>
+                return <thead className={
+                  isUser
+                    ? "bg-black/20"
+                    : isCoderMode
+                      ? "bg-indigo-900/30"
+                      : "bg-muted"
+                }>{children}</thead>
               },
               tbody({ node, children }) {
                 return <tbody>{children}</tbody>
@@ -240,9 +301,17 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message, index = 0 }) => {
             {message.content}
           </ReactMarkdown>
         </div>
-        <div className={cn("text-xs mt-2 flex items-center gap-1", isUser ? "text-blue-200" : "text-gray-400")}>
-          <div className={cn("w-1.5 h-1.5 rounded-full", isUser ? "bg-blue-300" : "bg-gray-500")}></div>
-          {formatTime(message.timestamp)}
+        <div className="flex items-center justify-between mt-2 text-xs">
+          <div className={cn("flex items-center gap-1", isUser ? "text-blue-200" : isCoderMode ? "text-indigo-400" : "text-gray-400")}>
+            <div className={cn("w-1.5 h-1.5 rounded-full", isUser ? "bg-blue-300" : isCoderMode ? "bg-indigo-500" : "bg-gray-500")}></div>
+            {formatTime(message.timestamp)}
+          </div>
+
+          {isCoderMode && (
+            <span className="text-indigo-400 text-xs font-mono opacity-70">
+              {"</>"}
+            </span>
+          )}
         </div>
       </motion.div>
 

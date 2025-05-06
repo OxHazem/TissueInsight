@@ -8,18 +8,18 @@ import { useEffect, useState } from "react"
 export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const dashboardUrl = "https://gene-analysis-dashboard.streamlit.app/"
-  
+
   useEffect(() => {
     // Simulate preview loading
     const timer = setTimeout(() => {
       setIsLoading(false)
     }, 1000)
-    
+
     return () => clearTimeout(timer)
   }, [])
 
   return (
-    <div className="container py-10">
+    <div className="container py-10 pt-20">
       <h1 className="text-3xl font-bold mb-6">Streamlit Dashboard</h1>
 
       <div className="grid gap-6">
@@ -46,7 +46,7 @@ export default function Dashboard() {
                   <p className="text-muted-foreground">Loading preview...</p>
                 </div>
               ) : (
-                <iframe 
+                <iframe
                   src={dashboardUrl}
                   className="w-full h-full"
                   title="Streamlit Dashboard Preview"
@@ -56,9 +56,9 @@ export default function Dashboard() {
             </div>
           </CardContent>
           <CardFooter>
-            <Button 
-              className="w-full" 
-              size="lg" 
+            <Button
+              className="w-full"
+              size="lg"
               onClick={() => window.open(dashboardUrl, '_blank')}
             >
               Launch Streamlit Dashboard

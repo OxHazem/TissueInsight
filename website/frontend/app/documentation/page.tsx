@@ -25,7 +25,7 @@ export default function Documentation() {
   };
 
   return (
-    <div className="container py-10 max-w-4xl">
+    <div className="container pt-16 pb-10 max-w-4xl">
       <h1 className="text-3xl font-bold mb-6">Documentation</h1>
 
       <div className="space-y-8">
@@ -54,8 +54,8 @@ export default function Documentation() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p>
-              TissueInsight is powered by the <a href="https://huggingface.co/datasets/jiawennnn/STimage-1K4M" className="text-blue-500 hover:underline">STimage-1K4M dataset</a>, 
-              which contains spatial transcriptomics data across diverse tissue types. This comprehensive dataset enables 
+              TissueInsight is powered by the <a href="https://huggingface.co/datasets/jiawennnn/STimage-1K4M" className="text-blue-500 hover:underline">STimage-1K4M dataset</a>,
+              which contains spatial transcriptomics data across diverse tissue types. This comprehensive dataset enables
               our models to understand the spatial organization of gene expression in different biological contexts.
             </p>
             <p>
@@ -85,7 +85,7 @@ export default function Documentation() {
                     <strong>Slide Selection and Organization</strong>
                     <p className="mt-1">We organize tissue samples by slide IDs to maintain data integrity during processing.</p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => toggleSection('slideSelection')}
                     className="flex items-center text-blue-500 hover:text-blue-700"
                   >
@@ -115,7 +115,7 @@ export default function Documentation() {
                     <strong>Highly Variable Gene (HVG) Identification</strong>
                     <p className="mt-1">For each tissue slide, we identify the most informative genes using scanpy's highly variable gene detection algorithm, focusing on the top 128 genes that capture the most biological variation.</p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => toggleSection('hvgIdentification')}
                     className="flex items-center text-blue-500 hover:text-blue-700"
                   >
@@ -216,7 +216,7 @@ def combine_hvg(tissue):
                     <strong>Gene Overlap Analysis</strong>
                     <p className="mt-1">We identify genes that are consistently present across multiple samples within the same tissue type to ensure robust cross-sample analysis.</p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => toggleSection('geneOverlap')}
                     className="flex items-center text-blue-500 hover:text-blue-700"
                   >
@@ -285,7 +285,7 @@ def extract_overlap_gene(tissue):
                     <strong>Tissue-Specific Overlap Processing</strong>
                     <p className="mt-1">We combine data from multiple slides of the same tissue type to create a comprehensive tissue-specific gene expression profile.</p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => toggleSection('tissueOverlap')}
                     className="flex items-center text-blue-500 hover:text-blue-700"
                   >
@@ -347,7 +347,7 @@ def extract_overlap_gene(tissue):
                     <strong>Tissue-Specific HVG Extraction</strong>
                     <p className="mt-1">For each tissue type, we extract a final set of 100 highly variable genes that best represent the tissue's expression profile, enabling focused analysis of tissue-specific patterns.</p>
                   </div>
-                  <button 
+                  <button
                     onClick={() => toggleSection('overlapHvg')}
                     className="flex items-center text-blue-500 hover:text-blue-700"
                   >

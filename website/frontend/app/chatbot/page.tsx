@@ -10,13 +10,58 @@ import ChatSection from "@/components/chat-section"
 import ReportDisplay from "@/components/report-display"
 import MinimizedReport from "@/components/minimized-report"
 
+// Code icon component
+const CodeIcon = ({ className }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <polyline points="16 18 22 12 16 6"></polyline>
+    <polyline points="8 6 2 12 8 18"></polyline>
+  </svg>
+)
+
+// Component for Coder Mode toggle button
+const CoderModeToggle = ({ isCoderMode, setIsCoderMode, colorTheme }) => {
+  return (
+    <button
+      onClick={() => setIsCoderMode(!isCoderMode)}
+      className={cn(
+        "flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200",
+        "border border-gray-700 hover:border-gray-600",
+        isCoderMode
+          ? `bg-${colorTheme}-900/50 text-${colorTheme}-400 border-${colorTheme}-700`
+          : "bg-gray-900 text-gray-400 hover:text-gray-300"
+      )}
+      aria-pressed={isCoderMode}
+    >
+      {isCoderMode ? (
+        <>
+          <CodeIcon className="h-4 w-4" />
+          <span>Coder Mode: ON</span>
+        </>
+      ) : (
+        <>
+          <CodeIcon className="h-4 w-4 opacity-70" />
+          <span>Coder Mode</span>
+        </>
+      )}
+    </button>
+  )
+}
+
 // Sample quick questions
 const quickQuestions = [
   "What does the positive percentage mean?",
   "How is the confidence threshold determined?",
   "Explain the high confidence spots",
   "What genes are most prevalent?",
-  "Compare this to typical results",
 ]
 
 // API URLs for backend
@@ -42,6 +87,7 @@ export default function Chatbot() {
   const [sessionId, setSessionId] = useState<string>(`session-${Date.now()}`) // Add session ID
   const [animationState, setAnimationState] = useState("initial") // For animations
   const [colorTheme, setColorTheme] = useState("blue") // blue, purple, teal
+  const [isCoderMode, setIsCoderMode] = useState(false) // Add coder mode state
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -82,6 +128,8 @@ export default function Chatbot() {
       const formData = new FormData()
       formData.append("message", input)
       formData.append("session_id", sessionId)
+      // Add coder mode flag to the request
+      formData.append("coder_mode", isCoderMode.toString())
 
       // Send message to API using FormData
       const response = await fetch(`${API_URL}/chat/`, {
@@ -100,6 +148,7 @@ export default function Chatbot() {
         role: "assistant",
         content: data.message || "I processed your request, but I'm not sure how to respond.",
         timestamp: new Date(),
+        isCoderMode: isCoderMode, // Add flag to indicate if this message was made in coder mode
       }
 
       setMessages((prev) => [...prev, assistantMessage])
@@ -192,6 +241,8 @@ export default function Chatbot() {
       const formData = new FormData()
       formData.append("file", file)
       formData.append("session_id", sessionId)
+      // Add coder mode flag to the upload request as well
+      formData.append("coder_mode", isCoderMode.toString())
 
       const response = await fetch(`${API_URL}/upload-gene-data/`, {
         method: "POST",
@@ -289,6 +340,7 @@ export default function Chatbot() {
           data.message ||
           `## Analysis Complete! 🧬\n\nI've successfully processed your file **${file.name}**.\n\nThe analysis shows:\n- **${data.prediction.summary.positive_count}** positive spots\n- **${data.prediction.summary.positive_percentage.toFixed(1)}%** positive rate\n- **${data.prediction.summary.high_confidence_count}** high confidence matches\n\nYou can now ask questions about the genetic data or check the detailed report panel.`,
         timestamp: new Date(),
+        isCoderMode: isCoderMode, // Add coder mode flag
       }
       setMessages((prev) => [...prev, assistantMessage])
     } catch (error) {
@@ -299,10 +351,10 @@ export default function Chatbot() {
         prev.map((upload) =>
           upload.id === fileId
             ? {
-                ...upload,
-                status: "error",
-                error: "Failed to upload file",
-              }
+              ...upload,
+              status: "error",
+              error: "Failed to upload file",
+            }
             : upload,
         ),
       )
@@ -333,8 +385,67 @@ export default function Chatbot() {
     setCurrentReportId(reportId)
   }
 
+  // Create a custom ChatSection component with CoderModeToggle
+  const EnhancedChatSection = ({
+    messages,
+    setMessages,
+    isLoading,
+    handleSendMessage,
+    handleFileUpload,
+    input,
+    setInput,
+    quickQuestions,
+    handleQuickQuestion,
+    showQuickQuestions
+  }) => {
+    return (
+      <div className="flex flex-col h-full rounded-xl bg-gray-900 border border-gray-800 overflow-hidden">
+        {/* Header section with coder mode toggle */}
+        <div className="border-b border-gray-800 p-4 flex justify-between items-center">
+          <h2 className="text-lg font-semibold text-white">Gene Analysis Chatbot</h2>
+
+          {/* Add the coder mode toggle here */}
+          <CoderModeToggle
+            isCoderMode={isCoderMode}
+            setIsCoderMode={setIsCoderMode}
+            colorTheme={colorTheme}
+          />
+        </div>
+
+        {/* Use the actual ChatSection component with standard props */}
+        <ChatSection
+          messages={messages}
+          setMessages={setMessages}
+          isLoading={isLoading}
+          handleSendMessage={handleSendMessage}
+          handleFileUpload={handleFileUpload}
+          input={input}
+          setInput={setInput}
+          quickQuestions={quickQuestions}
+          handleQuickQuestion={handleQuickQuestion}
+          showQuickQuestions={showQuickQuestions}
+          fileInputRef={fileInputRef}
+          // Add these custom props
+          renderMessageExtra={(message) => (
+            message.isCoderMode && message.role === "assistant" && (
+              <span className="text-xs font-medium text-blue-400 mb-1 inline-flex items-center gap-1">
+                <CodeIcon className="h-3 w-3" />
+                Coder Mode
+              </span>
+            )
+          )}
+          messageClassName={(message) => (
+            message.isCoderMode && message.role === "assistant"
+              ? "border-l-2 border-blue-500 bg-blue-900/10"
+              : ""
+          )}
+        />
+      </div>
+    );
+  };
+
   return (
-    <div className="container max-w-full mx-auto py-6 px-4 relative bg-gray-950 overflow-hidden">
+    <div className="container max-w-full mx-auto pt-20 pb-6 px-4 relative bg-background overflow-hidden">
       <div className="flex flex-col md:flex-row gap-6 max-w-7xl mx-auto">
         {/* Main content area with responsive layout adjustments */}
         <div className="w-full flex flex-col md:flex-row gap-6">
@@ -342,14 +453,14 @@ export default function Chatbot() {
           <div
             className={cn(
               "transition-all duration-500 ease-in-out",
-              isReportVisible && !isReportMinimized 
-                ? "w-full md:w-2/3" 
+              isReportVisible && !isReportMinimized
+                ? "w-full md:w-2/3"
                 : isReportVisible && isReportMinimized
                   ? "w-full md:flex-1"
                   : "w-full"
             )}
           >
-            <ChatSection
+            <EnhancedChatSection
               messages={messages}
               setMessages={setMessages}
               isLoading={isLoading}
