@@ -27,13 +27,14 @@ export default function Navbar() {
             <Image
               src="/GeneGuard.png"
               alt="GeneGuard Logo"
-              width={120}
-              height={40}
-              className="h-10 w-auto object-contain" // Adjusted height and added object-contain
+              width={200}
+              height={240}
+              className="h-16 w-auto object-contain"  // h-16 = 4rem = 64px
               priority
             />
           </Link>
         </div>
+
 
         <nav className="flex items-center space-x-4 lg:space-x-6 mx-6">
           {navItems.map((item) => (
