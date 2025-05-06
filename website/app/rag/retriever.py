@@ -18,7 +18,7 @@ class MedicalKnowledgeRetriever:
         )
         
         # Initialize Gemini with API key
-        self.api_key = api_key or "AIzaSyDzRouCeH1sTA40CzqMZinm4mbIltj8A7Y"
+        self.api_key = api_key
         if not self.api_key:
             raise ValueError("Gemini API key not provided")
             

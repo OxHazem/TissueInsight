@@ -38,7 +38,7 @@ app.add_middleware(
 
 # Initialize components
 model = CancerPredictionModel()
-retriever = MedicalKnowledgeRetriever()
+retriever = MedicalKnowledgeRetriever(api_key=GEMINI_API_KEY)
 generator = GeminiResponseGenerator(api_key=GEMINI_API_KEY)
 
 # Store conversation contexts
