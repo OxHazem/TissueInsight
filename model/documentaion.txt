@@ -1,0 +1,130 @@
+Approch 1 
+ ----> Smote (over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8906355266112733
+recall_score 0.8816521048451151
+f1_score 0.9011568906028009
+percesion : 0.9215442092154421
+
+ ----> Smote Borderline(over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8852459016393442
+recall_score 0.8665607625099285
+f1_score 0.8951794871794871
+percesion : 0.9257530759439966
+
+
+----> Smote ADASYN(over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8888389849539636
+recall_score 0.8705321683876092
+f1_score 0.8985447837671654
+percesion : 0.9284201609487506
+
+
+
+Approch 1 (2)--> with hyperparameter(tuning)
+ ----> Smote (over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->
+ accuracy_score 0.8960251515832023
+recall_score 0.8741064336775218
+f1_score 0.904830421377184
+percesion : 0.9377929271410311
+
+
+---->Borderline Smote (over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->
+accuracy_score 0.8942286099258927
+recall_score 0.8621922160444797
+f1_score 0.9021400373987118
+percesion : 0.9459694989106754
+
+----> Smote ADASYN (over sampling) -----> standard scaling --------> Feature importance using random forest(Top_50)-->
+accuracy_score 0.8886144172467999
+recall_score 0.8625893566322478
+f1_score 0.8975206611570248
+percesion : 0.9354005167958657
+
+
+Approach 2  ---> Xgboost
+ ----> Smote (over sampling) -----> standard scaling --------> Feature importance using xgboost(Top_50)-->without hyperparameter tuning ---->
+
+accuracy_score 0.8937794745115653
+recall_score 0.868943606036537
+f1_score 0.9024541142503609
+percesion : 0.9386529386529386
+
+
+ ----> Smote Borderline(over sampling) -----> standard scaling --------> Feature importance using xgboost(Top_50)-->without hyperparameter tuning ---->
+
+ accuracy_score 0.8915337974399281
+recall_score 0.8546465448768864
+f1_score 0.8991017338625444
+percesion : 0.9484354341119436
+
+
+----> adasyn Smote (over sampling) -----> standard scaling --------> Feature importance using xgboost(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8904109589041096
+recall_score 0.8542494042891183
+f1_score 0.8981210855949896
+percesion : 0.9467429577464789
+
+
+Approch 1 (2)--> with hyperparameter(tuning)
+ ----> Smote (over sampling) -----> standard scaling --------> Feature importance using Xgboost(Top_50)-->
+
+accuracy_score 0.8953514484617112
+recall_score 0.8709293089753772
+f1_score 0.903957131079967
+percesion : 0.9395886889460154
+
+ ----> Smote Borderline (over sampling) -----> standard scaling --------> Feature importance using Xgboost(Top_50)-->
+accuracy_score 0.892432068268583
+recall_score 0.8562351072279587
+f1_score 0.9000208724692131
+percesion : 0.9485261768587769
+
+ ----> Smote ADASYN (over sampling) -----> standard scaling --------> Feature importance using Xgboost(Top_50)-->
+accuracy_score 0.8919829328542556
+recall_score 0.8574265289912629
+f1_score 0.8997707855803292
+percesion : 0.9465146865409908
+
+Approach (3) 
+----> Smote (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8969234224118572
+recall_score 0.8768864177918984
+f1_score 0.9058461538461539
+percesion : 0.9367840475180313
+
+----> Smote Borderline (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)-->without hyperparameter tuning ---->
+accuracy_score 0.8897372557826184
+recall_score 0.8598093725178714
+f1_score 0.8981539099771831
+percesion : 0.9400781589231437
+
+
+----> Smote ADASYN (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)--->
+accuracy_score 0.8933303390972378
+recall_score 0.8602065131056394
+f1_score 0.9011857707509882
+percesion : 0.9462647444298821
+
+Approach (3)(1)---->with hyperparameter tuning 
+----> Smote (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)--->
+accuracy_score 0.9009656411408039
+recall_score 0.8800635424940428
+f1_score 0.9095013338805664
+percesion : 0.9409766454352442
+
+----> Smote Borderline (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)--->
+
+accuracy_score 0.8949023130473838
+recall_score 0.8621922160444797
+f1_score 0.9027027027027027
+percesion : 0.9472076788830716
+
+
+
+
+----> Smote ADASYN (over sampling) -----> Robust scaling --------> Feature importance using light gbm(Top_50)--->
+accuracy_score 0.8955760161688749
+recall_score 0.8745035742652899
+f1_score 0.904497843499692
+percesion : 0.9366227137388345
+
