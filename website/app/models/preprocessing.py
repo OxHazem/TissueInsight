@@ -95,7 +95,7 @@ def preprocess_gene_data(df: pd.DataFrame, gene_columns: List, output_path=None)
         
         # Double-check that column order is still correct after preprocessing
         assert list(preprocessed_data.columns) == gene_columns, "Column order changed during preprocessing"
-        
+
         # Save preprocessed data if needed
         if output_path:
             timestamp = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
@@ -107,5 +107,5 @@ def preprocess_gene_data(df: pd.DataFrame, gene_columns: List, output_path=None)
         return preprocessed_data
         
     except Exception as e:
-        print(f"Error during preprocessing: {str(e)}")
+        print(f"Error during Preprocessing new text: {str(e)}")
         raise

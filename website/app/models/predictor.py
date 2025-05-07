@@ -1,5 +1,6 @@
 import os
 import pickle
+import joblib
 import numpy as np
 import pandas as pd
 import scanpy as sc
@@ -18,13 +19,15 @@ class CancerPredictionModel:
             # Path to your saved model file
             model_path = os.environ.get(
                 "MODEL_PATH", 
-                "data/model_artifacts/cancer_prediction_model.pkl"
+                "data/model_artifacts/best_lightgbm_model.joblib"
             )
             
+        print(f"Loading model from {model_path}...")
         # Load your trained model
         try:
-            with open(model_path, 'rb') as f:
-                model = pickle.load(f)
+            model = joblib.load(model_path)
+
+            print(f"Model loaded Successfully from {model_path}")
             return model
         except Exception as e:
             print(f"Error loading model: {e}")
@@ -116,15 +119,81 @@ class CancerPredictionModel:
                 index=adata.obs.index,
                 columns=self.feature_names
             )
+
+            # Load scaler
+            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            scaler_path = os.path.join(base_dir, "data", "model_artifacts", "scaler.joblib")
+
+            import joblib
+            print(f"Loading scaler from {scaler_path}...")
+            scaler = joblib.load(scaler_path)
+            print("Scaler loaded successfully!")
+
+            # IMPORTANT: Get the feature names that the scaler was trained with
+            # We need to make sure our preprocessed_data has exactly these features in the same order
+            if hasattr(scaler, 'feature_names_in_'):
+                scaler_features = scaler.feature_names_in_
+                print(f"Scaler was trained with {len(scaler_features)} features")
+                
+                # Check for any mismatches between our features and what the scaler expects
+                missing_from_scaler = [f for f in self.feature_names if f not in scaler_features]
+                missing_from_data = [f for f in scaler_features if f not in self.feature_names]
+                
+                if missing_from_scaler or missing_from_data:
+                    print(f"Feature mismatch detected!")
+                    if missing_from_scaler:
+                        print(f"{len(missing_from_scaler)} features in our data not in scaler")
+                    if missing_from_data:
+                        print(f"{len(missing_from_data)} features in scaler not in our data")
+                    
+                    # Create a new DataFrame with exactly the columns the scaler expects
+                    scaler_ready_df = pd.DataFrame(index=preprocessed_data.index)
+                    
+                    # Add available columns from preprocessed_data
+                    for col in scaler_features:
+                        if col in preprocessed_data.columns:
+                            scaler_ready_df[col] = preprocessed_data[col]
+                        else:
+                            # Add zeros for missing columns
+                            scaler_ready_df[col] = 0
+                    
+                    # Ensure exact column order
+                    scaler_ready_df = scaler_ready_df.reindex(columns=scaler_features)
+                    
+                    # Replace our preprocessed_data with the scaler-compatible version
+                    preprocessed_data = scaler_ready_df
+            
+            # Now apply the scaler
+            scaled_array = scaler.transform(preprocessed_data)
+            preprocessed_data = pd.DataFrame(
+                scaled_array,
+                index=preprocessed_data.index,
+                columns=preprocessed_data.columns
+            )
+            
+            # Ensure the output has exactly the features the model expects
+            # Need to handle case where scaler features != model features
+            model_ready_df = pd.DataFrame(index=preprocessed_data.index)
+            for feature in self.feature_names:
+                if feature in preprocessed_data.columns:
+                    model_ready_df[feature] = preprocessed_data[feature]
+                else:
+                    # This should be rare after our checks
+                    model_ready_df[feature] = 0
+            
+            # Final reindexing to ensure exact order
+            model_ready_df = model_ready_df.reindex(columns=self.feature_names)
+            
+            print("Preprocessing and scaling completed successfully!")
             
             # Save preprocessed data if path provided
             if output_path:
                 timestamp = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
                 output_file = os.path.join(output_path, f"preprocessed_data_{timestamp}.csv")
-                preprocessed_data.to_csv(output_file)
+                model_ready_df.to_csv(output_file)
                 print(f"Preprocessed data saved to: {output_file}")
             
-            return preprocessed_data
+            return model_ready_df
             
         except Exception as e:
             print(f"Error during preprocessing: {str(e)}")

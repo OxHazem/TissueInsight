@@ -96,7 +96,7 @@ async def upload_gene_data(
     gene_data = processing_result["data"]
     prediction_result = model.predict(gene_data)
 
-    print("PREDICTION: ", prediction_result)
+    # print("PREDICTION: ", prediction_result)
     
     # Store prediction in context
     context.store_prediction_results(prediction_result)
