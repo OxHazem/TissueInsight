@@ -171,3 +171,4 @@ cython_debug/
 .pypirc
 
 /website/data/processed
+/website/data/preprocess_images

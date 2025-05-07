@@ -7,6 +7,8 @@ load_dotenv()
 # === API Keys ===
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
+OUTPUT_DIR = "./data/preprocess_images"
+
 # === Application Metadata ===
 APP_TITLE = "Cancer Prediction RAG System"
 APP_DESCRIPTION = (

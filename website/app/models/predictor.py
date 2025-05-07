@@ -5,6 +5,15 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 from typing import Tuple, Dict, Any, List
+import matplotlib.pyplot as plt
+from PIL import Image
+import cv2
+from tensorflow.keras.models import load_model
+from tensorflow.keras.preprocessing.image import img_to_array
+import tensorflow as tf
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import Normalize
+from matplotlib.patches import Patch
 
 class CancerPredictionModel:
     def __init__(self, model_path: str = None):
@@ -272,3 +281,438 @@ class CancerPredictionModel:
                 "error_message": str(e),
                 "traceback": error_trace
             }
+        
+
+class TissueImagePreprocessor:
+    """
+    Class for handling tissue image preprocessing
+    """
+    def __init__(self, radius=7, stride=10, tissue_threshold=0.1, 
+                 border_margin=20, black_threshold=50, black_ratio_max=0.3):
+        """
+        Initialize the tissue preprocessor with default parameters
+        
+        Parameters:
+        radius: Radius of spots (default: 7 for 14x14 crops)
+        stride: Distance between spot centers (smaller = more overlap)
+        tissue_threshold: Minimum percentage of non-white pixels to consider as tissue
+        border_margin: Number of pixels to exclude from image borders
+        black_threshold: Pixel value threshold to identify black pixels
+        black_ratio_max: Maximum allowed ratio of black pixels
+        """
+        self.radius = radius
+        self.stride = stride
+        self.tissue_threshold = tissue_threshold
+        self.border_margin = border_margin
+        self.black_threshold = black_threshold
+        self.black_ratio_max = black_ratio_max
+    
+    def contains_tissue(self, crop_array):
+        """
+        Determine if a cropped array contains tissue based on pixel values
+        
+        Parameters:
+        crop_array: Numpy array of the cropped image
+        
+        Returns:
+        boolean: True if the crop contains sufficient tissue
+        """
+        # Convert to grayscale if it's RGB
+        if len(crop_array.shape) == 3:
+            gray = cv2.cvtColor(crop_array, cv2.COLOR_RGB2GRAY)
+        else:
+            gray = crop_array
+        
+        # Count very dark pixels (likely borders or artifacts)
+        black_pixels = np.sum(gray < self.black_threshold)
+        black_ratio = black_pixels / gray.size
+        
+        # If too many black pixels, it's likely a border or circle
+        if black_ratio > self.black_ratio_max:
+            return False
+        
+        # Count pixels that are not close to white (potential tissue)
+        tissue_pixels = np.sum((gray < 230) & (gray > self.black_threshold))
+        total_pixels = gray.size
+        
+        return (tissue_pixels / total_pixels) > self.tissue_threshold
+    
+    def preprocess_image(self, image_path, output_dir):
+        """
+        Preprocess a tissue image for prediction
+        
+        Parameters:
+        image_path: Path to the whole tissue image
+        output_dir: Directory to save results and temp files
+        
+        Returns:
+        spots_df: DataFrame with information about all valid spots
+        """
+        # Create output directories if they don't exist
+        os.makedirs(output_dir, exist_ok=True)
+        crop_dir = os.path.join(output_dir, "crops")
+        os.makedirs(crop_dir, exist_ok=True)
+        
+        # Load and process image
+        try:
+            image = Image.open(image_path)
+            image = image.convert('RGB')
+            image_array = np.array(image)
+            
+            # Get image filename without extension
+            image_name = os.path.splitext(os.path.basename(image_path))[0]
+            
+            print(f"Processing image: {image_name}")
+            print(f"Image dimensions: {image.size}")
+        except Exception as e:
+            print(f"Error loading image: {e}")
+            return None
+        
+        # Create grid and extract spots
+        width, height = image.size
+        spots_data = []
+        spot_count = 0
+        
+        # Create visualization of all spots on the original image
+        fig, ax = plt.subplots(figsize=(12, 12))
+        ax.imshow(image)
+        
+        # Adjusted ranges to avoid image borders
+        for y in range(self.radius + self.border_margin, 
+                       height - self.radius - self.border_margin, 
+                       self.stride):
+            for x in range(self.radius + self.border_margin, 
+                           width - self.radius - self.border_margin, 
+                           self.stride):
+                # Extract crop
+                crop = image.crop((x - self.radius, y - self.radius, 
+                                   x + self.radius, y + self.radius))
+                crop_array = np.array(crop)
+                
+                # Check if crop contains tissue
+                if self.contains_tissue(crop_array):
+                    # Generate spot name
+                    spot_name = f"{image_name}_x{x}_y{y}"
+                    
+                    # Save the crop
+                    crop_path = os.path.join(crop_dir, f"{spot_name}.png")
+                    crop.save(crop_path)
+                    
+                    # Draw rectangle on visualization
+                    rect = plt.Rectangle((x-self.radius, y-self.radius), 
+                                         2*self.radius, 2*self.radius, 
+                                         linewidth=1, edgecolor='lime', alpha=0.5, 
+                                         facecolor='none')
+                    ax.add_patch(rect)
+                    
+                    # Store spot information
+                    spots_data.append({
+                        'spot_id': spot_name,
+                        'spot_file': crop_path,
+                        'xaxis': x,
+                        'yaxis': y,
+                        'r': self.radius
+                    })
+                    
+                    spot_count += 1
+        
+        # Save visualization
+        ax.set_axis_off()
+        plt.title(f"Generated Spots: {spot_count}")
+        vis_path = os.path.join(output_dir, f"{image_name}_spots.png")
+        plt.savefig(vis_path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        
+        # Create spots dataframe
+        spots_df = pd.DataFrame(spots_data)
+        spots_df_path = os.path.join(output_dir, f"{image_name}_spots.csv")
+        spots_df.to_csv(spots_df_path, index=False)
+        
+        print(f"Generated {spot_count} tissue-containing spots")
+        print(f"Spots information saved to: {spots_df_path}")
+        print(f"Visualization saved to: {vis_path}")
+        
+        return spots_df
+
+
+class TissuePredictionModel:
+    """
+    Class for handling predictions on tissue spots
+    """
+    def __init__(self, model_path = None):
+        """
+        Initialize the prediction model
+        
+        Parameters:
+        model_path: Path to the trained model
+        """
+        self.model_path = model_path
+        self.model = None
+    
+    def _load_model(self):
+        """Load the model if not already loaded"""
+        if self.model is None:
+            if not self.model_path:
+                # Path to your saved model file
+                self. model_path = os.environ.get(
+                    "MODEL_PATH", 
+                    "data/model_artifacts/best_cnn_model.h5"
+                )
+            self.model = load_model(self.model_path)
+            print(f"Loaded model from: {self.model_path}")
+        return self.model
+    
+    def load_image_batch(self, image_paths):
+        """
+        Load and preprocess a batch of images
+        
+        Parameters:
+        image_paths: List of paths to the spot images
+        
+        Returns:
+        images: Numpy array of preprocessed images
+        """
+        images = []
+        for path in image_paths:
+            # Load image and resize to 64x64 to match training process
+            img = Image.open(path).resize((64, 64))
+            img_array = img_to_array(img)
+            img_array = img_array / 255.0  # Same rescaling as in training
+            images.append(img_array)
+        return np.array(images)
+    
+    def predict_spots(self, spots_df, output_dir, original_image_path=None, batch_size=32):
+        """
+        Run prediction on preprocessed spots from an image
+        
+        Parameters:
+        spots_df: DataFrame with spot information
+        output_dir: Directory to save results
+        original_image_path: Optional path to the original image
+        batch_size: Batch size for prediction
+        
+        Returns:
+        results_df: DataFrame with prediction results
+        """
+        # Create output directory if it doesn't exist
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Load model
+        model = self._load_model()
+        
+        # Prepare for prediction
+        n_spots = len(spots_df)
+        print(f"Running prediction on {n_spots} spots...")
+        
+        # Process in batches
+        results = []
+        for i in range(0, n_spots, batch_size):
+            batch_df = spots_df.iloc[i:min(i+batch_size, n_spots)]
+            
+            # Load and preprocess images
+            batch_images = self.load_image_batch(batch_df['spot_file'])
+            
+            # Make predictions
+            batch_predictions = model.predict(batch_images)
+            
+            # Store results
+            for j, pred in enumerate(batch_predictions):
+                idx = i + j
+                if idx < n_spots:
+                    spot_data = spots_df.iloc[idx].to_dict()
+                    spot_data['prediction'] = float(pred[0])
+                    spot_data['predicted_class'] = 1 if pred[0] >= 0.5 else 0
+                    results.append(spot_data)
+            
+            print(f"Processed {min(i+batch_size, n_spots)}/{n_spots} spots")
+        
+        # Create results dataframe
+        results_df = pd.DataFrame(results)
+        
+        # Save results
+        img_name = os.path.splitext(os.path.basename(spots_df['spot_file'].iloc[0]))[0].split('_x')[0]
+        results_path = os.path.join(output_dir, f"{img_name}_predictions.csv")
+        results_df.to_csv(results_path, index=False)
+        
+        # Create visualization
+        visualizer = TissueResultVisualizer()
+        visualizer.visualize_predictions(spots_df, results_df, output_dir, original_image_path)
+        
+        print(f"Prediction results saved to: {results_path}")
+        
+        return results_df
+
+
+class TissueResultVisualizer:
+    """
+    Class for visualizing tissue analysis results
+    """
+    def visualize_predictions(self, spots_df, predictions_df, output_dir, original_image_path=None):
+        """
+        Create visualizations of the predictions
+        
+        Parameters:
+        spots_df: DataFrame with spot information
+        predictions_df: DataFrame with prediction results
+        output_dir: Directory to save visualizations
+        original_image_path: Optional direct path to the original image
+        """
+        # Extract image name from the first spot file
+        img_name = os.path.splitext(os.path.basename(spots_df['spot_file'].iloc[0]))[0].split('_x')[0]
+        
+        # Get image path - either provided directly or try to find it
+        image_path = original_image_path
+        
+        if image_path is None:
+            try:
+                # Try to find the image in parent directory of the spots
+                parent_dir = os.path.dirname(os.path.dirname(spots_df['spot_file'].iloc[0]))
+                for file in os.listdir(parent_dir):
+                    if file.endswith(('.png', '.jpg', '.tif')) and img_name in file and "_spots" not in file:
+                        image_path = os.path.join(parent_dir, file)
+                        break
+            except Exception as e:
+                print(f"Error finding original image: {e}")
+        
+        if image_path is None:
+            print("Original image not found. Creating visualizations with blank background.")
+            # Create a blank image as background
+            max_x = predictions_df['xaxis'].max() + predictions_df['r'].max() + 50
+            max_y = predictions_df['yaxis'].max() + predictions_df['r'].max() + 50
+            image = Image.new('RGB', (int(max_x), int(max_y)), color='white')
+        else:
+            # Load the original image
+            try:
+                image = Image.open(image_path).convert('RGB')
+                print(f"Using image: {image_path}")
+            except Exception as e:
+                print(f"Error loading image: {e}")
+                # Create a blank image as backup
+                max_x = predictions_df['xaxis'].max() + predictions_df['r'].max() + 50
+                max_y = predictions_df['yaxis'].max() + predictions_df['r'].max() + 50
+                image = Image.new('RGB', (int(max_x), int(max_y)), color='white')
+        
+        # Create heatmap visualization
+        fig, ax = plt.subplots(figsize=(12, 12))
+        ax.imshow(image)
+        
+        # Plot predictions as colored rectangles
+        for _, row in predictions_df.iterrows():
+            x, y = row['xaxis'], row['yaxis']
+            r = row['r']
+            pred = row['prediction']
+            
+            # Color based on prediction (red = high probability, blue = low probability)
+            color = plt.cm.jet(pred)
+            
+            rect = plt.Rectangle((x-r, y-r), 2*r, 2*r, 
+                               linewidth=1, edgecolor=color, alpha=0.7, 
+                               facecolor='none')
+            ax.add_patch(rect)
+            
+            # Add text for high confidence predictions
+            if pred > 0.8 or pred < 0.2:
+                ax.text(x, y, f"{pred:.2f}", ha='center', va='center', 
+                       fontsize=8, color='white', fontweight='bold')
+        
+        ax.set_axis_off()
+        plt.title(f"Predictions Heatmap for {img_name}")
+        
+        # Add colorbar
+        norm = Normalize(vmin=0, vmax=1)
+        sm = ScalarMappable(cmap=plt.cm.jet, norm=norm)
+        sm.set_array([])
+        cbar = plt.colorbar(sm, ax=ax)
+        cbar.set_label('Prediction Probability')
+        
+        # Save visualization
+        vis_path = os.path.join(output_dir, f"{img_name}_prediction_heatmap.png")
+        plt.savefig(vis_path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        
+        # Create class prediction map (binary outcome)
+        fig, ax = plt.subplots(figsize=(12, 12))
+        ax.imshow(image)
+        
+        for _, row in predictions_df.iterrows():
+            x, y = row['xaxis'], row['yaxis']
+            r = row['r']
+            pred_class = row['predicted_class']
+            
+            # Red for class 1, blue for class 0
+            color = 'red' if pred_class == 1 else 'blue'
+            
+            rect = plt.Rectangle((x-r, y-r), 2*r, 2*r, 
+                               linewidth=1, edgecolor=color, alpha=0.7, 
+                               facecolor='none')
+            ax.add_patch(rect)
+        
+        ax.set_axis_off()
+        plt.title(f"Class Predictions for {img_name}")
+        
+        # Add legend
+        legend_elements = [
+            Patch(facecolor='none', edgecolor='red', label='Class 1'),
+            Patch(facecolor='none', edgecolor='blue', label='Class 0')
+        ]
+        ax.legend(handles=legend_elements)
+        
+        # Save visualization
+        vis_path = os.path.join(output_dir, f"{img_name}_class_predictions.png")
+        plt.savefig(vis_path, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        
+        print(f"Visualizations saved to: {output_dir}")
+
+
+class TissueAnalysisPipeline:
+    """
+    Main class for the complete tissue analysis pipeline
+    """
+    def __init__(self, model_path = None, radius=7, stride=10, border_margin=20, 
+                 black_threshold=50, black_ratio_max=0.3, tissue_threshold=0.1):
+        """
+        Initialize the pipeline with all components
+        
+        Parameters:
+        model_path: Path to the trained model
+        radius: Radius for cropping spots
+        stride: Distance between spot centers
+        border_margin: Number of pixels to exclude from image borders
+        black_threshold: Pixel value threshold to identify black pixels
+        black_ratio_max: Maximum allowed ratio of black pixels
+        tissue_threshold: Minimum percentage of non-white pixels to consider as tissue
+        """
+        self.preprocessor = TissueImagePreprocessor(
+            radius=radius,
+            stride=stride,
+            tissue_threshold=tissue_threshold,
+            border_margin=border_margin,
+            black_threshold=black_threshold,
+            black_ratio_max=black_ratio_max
+        )
+        self.predictor = TissuePredictionModel(model_path)
+        self.visualizer = TissueResultVisualizer()
+    
+    def process_image(self, image_path, output_dir):
+        """
+        Process a tissue image through the full pipeline
+        
+        Parameters:
+        image_path: Path to the tissue image
+        output_dir: Directory to save results
+        
+        Returns:
+        results_df: DataFrame with prediction results
+        """
+        # Step 1: Preprocess the image
+        spots_df = self.preprocessor.preprocess_image(image_path, output_dir)
+        
+        if spots_df is None or len(spots_df) == 0:
+            print("No valid spots were found in the image.")
+            return None
+        
+        # Step 2: Run predictions
+        results_df = self.predictor.predict_spots(spots_df, output_dir, original_image_path=image_path)
+        
+        return results_df

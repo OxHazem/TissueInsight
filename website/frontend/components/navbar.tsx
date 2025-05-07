@@ -4,7 +4,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { FileText, Home, LayoutDashboard, MessageSquare, Moon, Sun } from "lucide-react"
+import { FileText, Home, LayoutDashboard, MessageSquare, Moon, Sun, Microscope } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 
@@ -17,6 +17,7 @@ export default function Navbar() {
     { name: "Documentation", href: "/documentation", icon: FileText },
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { name: "Chatbot", href: "/chatbot", icon: MessageSquare },
+    { name: "Tissue Analysis", href: "/tissue-analysis", icon: Microscope },
   ]
 
   return (
