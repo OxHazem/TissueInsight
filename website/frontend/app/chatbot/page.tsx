@@ -351,12 +351,12 @@ export default function Chatbot() {
         prev.map((upload) =>
           upload.id === fileId
             ? {
-              ...upload,
-              status: "error",
-              error: "Failed to upload file",
-            }
-            : upload,
-        ),
+                ...upload,
+                status: "error",
+                error: "Failed to upload file",
+              }
+            : upload
+        )
       )
 
       // Add assistant message about failed upload
@@ -385,64 +385,24 @@ export default function Chatbot() {
     setCurrentReportId(reportId)
   }
 
-  // Create a custom ChatSection component with CoderModeToggle
-  const EnhancedChatSection = ({
-    messages,
-    setMessages,
-    isLoading,
-    handleSendMessage,
-    handleFileUpload,
-    input,
-    setInput,
-    quickQuestions,
-    handleQuickQuestion,
-    showQuickQuestions
-  }) => {
-    return (
-      <div className="flex flex-col h-full rounded-xl bg-gray-900 border border-gray-800 overflow-hidden">
-        {/* Header section with coder mode toggle */}
-        <div className="border-b border-gray-800 p-4 flex justify-between items-center">
-          <h2 className="text-lg font-semibold text-white">Gene Analysis Chatbot</h2>
+  // The custom render functions for ChatSection
+  const renderMessageExtra = (message) => {
+    if (message.isCoderMode && message.role === "assistant") {
+      return (
+        <span className="text-xs font-medium text-blue-400 mb-1 inline-flex items-center gap-1">
+          <CodeIcon className="h-3 w-3" />
+          Coder Mode
+        </span>
+      )
+    }
+    return null
+  }
 
-          {/* Add the coder mode toggle here */}
-          <CoderModeToggle
-            isCoderMode={isCoderMode}
-            setIsCoderMode={setIsCoderMode}
-            colorTheme={colorTheme}
-          />
-        </div>
-
-        {/* Use the actual ChatSection component with standard props */}
-        <ChatSection
-          messages={messages}
-          setMessages={setMessages}
-          isLoading={isLoading}
-          handleSendMessage={handleSendMessage}
-          handleFileUpload={handleFileUpload}
-          input={input}
-          setInput={setInput}
-          quickQuestions={quickQuestions}
-          handleQuickQuestion={handleQuickQuestion}
-          showQuickQuestions={showQuickQuestions}
-          fileInputRef={fileInputRef}
-          // Add these custom props
-          renderMessageExtra={(message) => (
-            message.isCoderMode && message.role === "assistant" && (
-              <span className="text-xs font-medium text-blue-400 mb-1 inline-flex items-center gap-1">
-                <CodeIcon className="h-3 w-3" />
-                Coder Mode
-              </span>
-            )
-          )}
-          messageClassName={(message) => (
-            message.isCoderMode && message.role === "assistant"
-              ? "border-l-2 border-blue-500 bg-blue-900/10"
-              : ""
-          )}
-        />
-      </div>
-    );
-  };
+  const messageClassName = (message) => {
+    return message.isCoderMode && message.role === "assistant"
+      ? "border-l-2 border-blue-500 bg-blue-900/10"
+      : ""
+  }
 
   return (
     <div className="container max-w-full mx-auto pt-20 pb-6 px-4 relative bg-background overflow-hidden">
@@ -456,22 +416,40 @@ export default function Chatbot() {
               isReportVisible && !isReportMinimized
                 ? "w-full md:w-2/3"
                 : isReportVisible && isReportMinimized
-                  ? "w-full md:flex-1"
-                  : "w-full"
+                ? "w-full md:flex-1"
+                : "w-full"
             )}
           >
-            <EnhancedChatSection
-              messages={messages}
-              setMessages={setMessages}
-              isLoading={isLoading}
-              handleSendMessage={handleSendMessage}
-              handleFileUpload={handleFileUpload}
-              input={input}
-              setInput={setInput}
-              quickQuestions={quickQuestions}
-              handleQuickQuestion={handleQuickQuestion}
-              showQuickQuestions={reports.length > 0}
-            />
+            <div className="flex flex-col h-full rounded-xl bg-gray-900 border border-gray-800 overflow-hidden">
+              {/* Header section with coder mode toggle */}
+              <div className="border-b border-gray-800 p-4 flex justify-between items-center">
+                <h2 className="text-lg font-semibold text-white">Gene Analysis Chatbot</h2>
+
+                {/* Add the coder mode toggle here */}
+                <CoderModeToggle
+                  isCoderMode={isCoderMode}
+                  setIsCoderMode={setIsCoderMode}
+                  colorTheme={colorTheme}
+                />
+              </div>
+
+              {/* Pass ChatSection the props directly */}
+              <ChatSection
+                messages={messages}
+                setMessages={setMessages}
+                isLoading={isLoading}
+                handleSendMessage={handleSendMessage}
+                handleFileUpload={handleFileUpload}
+                input={input}
+                setInput={setInput}
+                quickQuestions={quickQuestions}
+                handleQuickQuestion={handleQuickQuestion}
+                showQuickQuestions={reports.length > 0}
+                fileInputRef={fileInputRef}
+                renderMessageExtra={renderMessageExtra}
+                messageClassName={messageClassName}
+              />
+            </div>
           </div>
 
           {/* Report Section - Using AnimatePresence for smoother transitions */}

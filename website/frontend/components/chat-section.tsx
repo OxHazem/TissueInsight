@@ -59,10 +59,25 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages])
 
+  // Handle input change without causing refreshes
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setInput(e.target.value)
+  }
+
+  // Handle form submission and prevent default refresh
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (input.trim() && !isLoading) {
+      handleSendMessage()
+    }
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
-      handleSendMessage()
+      if (input.trim() && !isLoading) {
+        handleSendMessage()
+      }
     }
   }
 
@@ -86,6 +101,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
               : "bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-gray-300"
           )}
           onClick={() => setIsCoderMode(!isCoderMode)}
+          type="button" // Explicitly set button type to prevent form submission
         >
           <Code className={cn("h-3.5 w-3.5", isCoderMode ? `text-${colorTheme}-400` : "text-gray-400")} />
           <span className="text-xs font-medium">
@@ -169,6 +185,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                       isCoderMode && `hover:border-${colorTheme}-700 hover:text-${colorTheme}-400`
                     )}
                     onClick={() => handleQuickQuestion && handleQuickQuestion(question)}
+                    type="button" // Explicitly set as button type
                   >
                     {question}
                   </Button>
@@ -179,9 +196,10 @@ const ChatSection: React.FC<ChatSectionProps> = ({
         </div>
       )}
 
-      {/* Input area */}
+      {/* Input area - Wrap in form element with onSubmit handler */}
       <div className="p-4 border-t border-border bg-card">
-        <motion.div
+        <motion.form
+          onSubmit={handleSubmit}
           className="flex gap-2"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -196,6 +214,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
                 isCoderMode && `hover:border-${colorTheme}-700`
               )}
               onClick={() => fileInputRef.current?.click()}
+              type="button" // Explicitly set as button type to prevent form submission
             >
               <Upload className={cn(
                 "h-5 w-5",
@@ -221,7 +240,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
             <Input
               placeholder={isCoderMode ? "Ask technical questions about the model..." : "Ask a question about your genetic data..."}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={handleInputChange} // Use controlled input change handler
               onKeyDown={handleKeyDown}
               className={cn(
                 "pr-10 border-border bg-background text-foreground transition-all duration-300 placeholder:text-muted-foreground",
@@ -231,33 +250,21 @@ const ChatSection: React.FC<ChatSectionProps> = ({
               )}
               disabled={isLoading}
             />
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-              <Button
-                size="icon"
-                variant="ghost"
-                className={cn(
-                  "absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground transition-all duration-300",
-                  input.trim() && isCoderMode ? `text-${colorTheme}-500 hover:text-${colorTheme}-400` : (input.trim() && "text-cyan-500 hover:text-cyan-400"),
-                )}
-                disabled={!input.trim() || isLoading}
-                onClick={handleSendMessage}
-              >
-                <motion.div
-                  animate={input.trim() ? { x: [0, 5, 0] } : {}}
-                  transition={{
-                    repeat: Number.POSITIVE_INFINITY,
-                    repeatType: "reverse",
-                    duration: 1.5,
-                    repeatDelay: 2,
-                  }}
-                >
-                  <Send className={cn("h-5 w-5 transition-all")} />
-                </motion.div>
-                <span className="sr-only">Send</span>
-              </Button>
-            </motion.div>
+            <Button
+              size="icon"
+              variant="ghost"
+              className={cn(
+                "absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground transition-all duration-300",
+                input.trim() && isCoderMode ? `text-${colorTheme}-500 hover:text-${colorTheme}-400` : (input.trim() && "text-cyan-500 hover:text-cyan-400"),
+              )}
+              disabled={!input.trim() || isLoading}
+              type="submit" // Set to submit type to work with form
+            >
+              <Send className={cn("h-5 w-5 transition-all")} />
+              <span className="sr-only">Send</span>
+            </Button>
           </div>
-        </motion.div>
+        </motion.form>
       </div>
     </Card>
   )
