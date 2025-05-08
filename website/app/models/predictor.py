@@ -288,7 +288,7 @@ class TissueImagePreprocessor:
     Class for handling tissue image preprocessing
     """
     def __init__(self, radius=7, stride=10, tissue_threshold=0.1, 
-                 border_margin=20, black_threshold=50, black_ratio_max=0.3):
+                 border_margin=20, black_threshold=50, black_ratio_max=0.3, gray_threshold=20):
         """
         Initialize the tissue preprocessor with default parameters
         
@@ -299,6 +299,7 @@ class TissueImagePreprocessor:
         border_margin: Number of pixels to exclude from image borders
         black_threshold: Pixel value threshold to identify black pixels
         black_ratio_max: Maximum allowed ratio of black pixels
+        gray_threshold: Threshold for gray color exclusion (difference from average gray color)
         """
         self.radius = radius
         self.stride = stride
@@ -306,6 +307,8 @@ class TissueImagePreprocessor:
         self.border_margin = border_margin
         self.black_threshold = black_threshold
         self.black_ratio_max = black_ratio_max
+        self.gray_threshold = gray_threshold
+        self.circle_hsv_range = ((0, 0, 150), (180, 50, 255))  # HSV range for gray/white exclusion
     
     def contains_tissue(self, crop_array):
         """
@@ -317,25 +320,43 @@ class TissueImagePreprocessor:
         Returns:
         boolean: True if the crop contains sufficient tissue
         """
-        # Convert to grayscale if it's RGB
         if len(crop_array.shape) == 3:
             gray = cv2.cvtColor(crop_array, cv2.COLOR_RGB2GRAY)
         else:
             gray = crop_array
         
-        # Count very dark pixels (likely borders or artifacts)
         black_pixels = np.sum(gray < self.black_threshold)
         black_ratio = black_pixels / gray.size
         
-        # If too many black pixels, it's likely a border or circle
         if black_ratio > self.black_ratio_max:
             return False
         
-        # Count pixels that are not close to white (potential tissue)
         tissue_pixels = np.sum((gray < 230) & (gray > self.black_threshold))
         total_pixels = gray.size
         
         return (tissue_pixels / total_pixels) > self.tissue_threshold
+    
+    def exclude_circle_colors(self, crop_array):
+        """
+        Exclude colors similar to specific gray and white colors in the image
+        
+        Parameters:
+        crop_array: Numpy array of the cropped image
+        
+        Returns:
+        boolean: True if the crop contains the colors to be excluded
+        """
+        # Convert to HSV and create a mask for gray/white colors
+        hsv_image = cv2.cvtColor(crop_array, cv2.COLOR_RGB2HSV)
+        
+        lower_hsv = np.array(self.circle_hsv_range[0])
+        upper_hsv = np.array(self.circle_hsv_range[1])
+        mask = cv2.inRange(hsv_image, lower_hsv, upper_hsv)
+        
+        # Calculate the ratio of these colors to the whole crop
+        excluded_ratio = np.sum(mask > 0) / crop_array.size
+        
+        return excluded_ratio > 0.1  # Exclude if a significant portion contains excluded colors
     
     def preprocess_image(self, image_path, output_dir):
         """
@@ -348,64 +369,49 @@ class TissueImagePreprocessor:
         Returns:
         spots_df: DataFrame with information about all valid spots
         """
-        # Create output directories if they don't exist
         os.makedirs(output_dir, exist_ok=True)
         crop_dir = os.path.join(output_dir, "crops")
         os.makedirs(crop_dir, exist_ok=True)
         
-        # Load and process image
         try:
             image = Image.open(image_path)
             image = image.convert('RGB')
             image_array = np.array(image)
-            
-            # Get image filename without extension
             image_name = os.path.splitext(os.path.basename(image_path))[0]
-            
             print(f"Processing image: {image_name}")
             print(f"Image dimensions: {image.size}")
         except Exception as e:
             print(f"Error loading image: {e}")
             return None
         
-        # Create grid and extract spots
         width, height = image.size
         spots_data = []
         spot_count = 0
         
-        # Create visualization of all spots on the original image
         fig, ax = plt.subplots(figsize=(12, 12))
         ax.imshow(image)
         
-        # Adjusted ranges to avoid image borders
         for y in range(self.radius + self.border_margin, 
                        height - self.radius - self.border_margin, 
                        self.stride):
             for x in range(self.radius + self.border_margin, 
                            width - self.radius - self.border_margin, 
                            self.stride):
-                # Extract crop
                 crop = image.crop((x - self.radius, y - self.radius, 
                                    x + self.radius, y + self.radius))
                 crop_array = np.array(crop)
                 
-                # Check if crop contains tissue
-                if self.contains_tissue(crop_array):
-                    # Generate spot name
+                if (self.contains_tissue(crop_array) and not self.exclude_circle_colors(crop_array)):
                     spot_name = f"{image_name}_x{x}_y{y}"
-                    
-                    # Save the crop
                     crop_path = os.path.join(crop_dir, f"{spot_name}.png")
                     crop.save(crop_path)
                     
-                    # Draw rectangle on visualization
                     rect = plt.Rectangle((x-self.radius, y-self.radius), 
                                          2*self.radius, 2*self.radius, 
                                          linewidth=1, edgecolor='lime', alpha=0.5, 
                                          facecolor='none')
                     ax.add_patch(rect)
                     
-                    # Store spot information
                     spots_data.append({
                         'spot_id': spot_name,
                         'spot_file': crop_path,
@@ -416,14 +422,12 @@ class TissueImagePreprocessor:
                     
                     spot_count += 1
         
-        # Save visualization
         ax.set_axis_off()
         plt.title(f"Generated Spots: {spot_count}")
         vis_path = os.path.join(output_dir, f"{image_name}_spots.png")
         plt.savefig(vis_path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         
-        # Create spots dataframe
         spots_df = pd.DataFrame(spots_data)
         spots_df_path = os.path.join(output_dir, f"{image_name}_spots.csv")
         spots_df.to_csv(spots_df_path, index=False)
@@ -433,7 +437,6 @@ class TissueImagePreprocessor:
         print(f"Visualization saved to: {vis_path}")
         
         return spots_df
-
 
 class TissuePredictionModel:
     """
