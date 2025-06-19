@@ -235,17 +235,25 @@ class CancerPredictionModel:
             spot_results = []
             
             for idx, (pred_class, pred_proba) in enumerate(zip(prediction_classes, prediction_probas)):
-                confidence = float(max(pred_proba) * 100)
+                # Calculate more meaningful confidence metrics
+                prob_positive = float(pred_proba[1])  # Probability of positive class
+                prob_negative = float(pred_proba[0])  # Probability of negative class
+                
+                # Calculate prediction certainty (how far from 0.5 threshold)
+                certainty = abs(prob_positive - 0.5) * 2  # 0 = uncertain, 1 = very certain
+                
                 spot_id = input_data.index[idx] if not input_data.index.equals(pd.RangeIndex(len(input_data))) else f"spot_{idx}"
                 
                 # Apply threshold to prediction
-                thresholded_class = int(pred_class) if max(pred_proba) >= threshold else 0
+                thresholded_class = int(pred_class) if prob_positive >= threshold else 0
                 
                 spot_results.append({
                     "spot_id": spot_id,
                     "prediction": bool(thresholded_class),
                     "raw_prediction": bool(pred_class),  # original prediction without threshold
-                    "confidence": confidence,
+                    "probability_positive": prob_positive * 100,  # Clearer than "confidence"
+                    "probability_negative": prob_negative * 100,
+                    "prediction_certainty": certainty * 100,  # How certain the model is
                     "prediction_class": int(thresholded_class),
                     "class_probabilities": pred_proba.tolist()
                 })
@@ -255,8 +263,15 @@ class CancerPredictionModel:
             total_count = len(spot_results)
             positive_percentage = (positive_count / total_count * 100) if total_count > 0 else 0
             
-            # High confidence spots (above threshold)
-            high_confidence_spots = [r for r in spot_results if r["confidence"] >= threshold * 100]
+            # High certainty spots (certainty > 80%)
+            high_certainty_spots = [r for r in spot_results if r["prediction_certainty"] >= 80]
+            
+            # Average probability for positive predictions
+            positive_spots = [r for r in spot_results if r["prediction"]]
+            avg_positive_probability = (
+                sum(r["probability_positive"] for r in positive_spots) / len(positive_spots)
+                if positive_spots else 0
+            )
             
             result = {
                 "spot_predictions": spot_results,
@@ -265,7 +280,8 @@ class CancerPredictionModel:
                     "total_spots": total_count,
                     "positive_percentage": positive_percentage,
                     "threshold_applied": threshold,
-                    "high_confidence_count": len(high_confidence_spots)
+                    "high_certainty_count": len(high_certainty_spots),
+                    "avg_positive_probability": avg_positive_probability
                 },
                 "status": "success"
             }

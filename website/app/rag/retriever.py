@@ -153,10 +153,11 @@ class MedicalKnowledgeRetriever:
             "Negative results suggest gene patterns that don't match typical cancer profiles, but regular monitoring is still important.",
             "False negatives can occur in gene expression analysis. Persistent symptoms should be evaluated regardless of test results.",
             
-            # Confidence levels
-            "High confidence predictions (>80%) are based on clear gene expression patterns but should still be confirmed by pathology.",
-            "Moderate confidence results (50-80%) indicate suggestive patterns but require additional testing for confirmation.",
-            "Low confidence results (<50%) are inconclusive and should be repeated or supplemented with other diagnostic methods.",
+            # Prediction certainty levels
+            "High certainty predictions with strong evidence require immediate follow-up with oncology specialists and confirmatory testing.",
+            "Moderate certainty results indicate significant patterns that warrant careful monitoring and additional diagnostic workup.",
+            "Low certainty predictions are inconclusive and should be interpreted cautiously with clinical correlation.",
+            "Very low certainty results with additional testing needed suggest the model cannot make reliable predictions from this sample.",
             
             # General advice
             "Regular health maintenance including exercise, balanced diet, and screenings can reduce cancer risk by up to 30%.",
@@ -344,8 +345,10 @@ class MedicalKnowledgeRetriever:
 
     def _classify_severity(self, score: float) -> str:
         """Classify severity based on numerical score."""
-        if score >= 8: return "high"
-        if score >= 5: return "moderate"
+        if score >= 8:
+            return "high"
+        if score >= 5:
+            return "moderate"
         return "low"
 
     def _simple_keyword_retrieval(self, query_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -462,18 +465,26 @@ class MedicalKnowledgeRetriever:
                 "references": []
             }
             
-            # Add confidence-specific information if available
-            if 'confidence' in query_data:
+            # Add prediction certainty information if available
+            summary = query_data.get('summary', {})
+            if summary:
                 try:
-                    confidence = float(query_data['confidence'])
-                    if confidence > 80:
-                        conf_query = "high confidence cancer prediction"
-                    elif confidence > 50:
-                        conf_query = "moderate confidence cancer prediction"
+                    avg_probability = summary.get('avg_positive_probability', 0)
+                    high_certainty_count = summary.get('high_certainty_count', 0)
+                    total_spots = summary.get('total_spots', 1)
+                    certainty_ratio = high_certainty_count / total_spots if total_spots > 0 else 0
+                    
+                    # Choose appropriate confidence query based on certainty metrics
+                    if avg_probability > 80 and certainty_ratio > 0.7:
+                        conf_query = "high certainty cancer prediction strong evidence"
+                    elif avg_probability > 60 and certainty_ratio > 0.5:
+                        conf_query = "moderate certainty cancer prediction"
+                    elif avg_probability > 40:
+                        conf_query = "low certainty cancer prediction inconclusive"
                     else:
-                        conf_query = "low confidence cancer prediction"
+                        conf_query = "very low certainty cancer prediction additional testing needed"
                         
-                    print(f"Getting embedding for confidence query: {conf_query}")
+                    print(f"Getting embedding for certainty query: {conf_query}")
                     conf_embedding = self._get_embedding(conf_query)
                     
                     if conf_embedding.shape[0] == self.dimension:

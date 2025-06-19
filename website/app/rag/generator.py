@@ -1,8 +1,6 @@
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Dict, Any, List
 import google.generativeai as genai
-import os
 import time
-import json
 
 from app.config import (
     GEMINI_API_KEY,
@@ -12,16 +10,14 @@ from app.config import (
     GEMINI_GENERATION_CONFIG,
     GEMINI_CLASSIFIER_PROMPT,
     GEMINI_MEDICAL_PROMPT,
-    GEMINI_SYSTEM_PROMPT,
-    GENE_DATA_EXTRACTOR_PROMPT,
-    GENE_DATA_CLASSIFIER_PROMPT
+    GEMINI_SYSTEM_PROMPT
 )
 
 class GeminiResponseGenerator:
-    """Generate natural language responses using Google's Gemini model with gene data support."""
+    """Generate natural language responses using Google's Gemini model for medical queries."""
     
     def __init__(self, api_key: str = None):
-        """Initialize with Gemini model and gene data handling capabilities."""
+        """Initialize with Gemini model for medical response generation."""
         self.api_key = api_key or GEMINI_API_KEY
         if not self.api_key:
             raise ValueError("Gemini API key not provided")
@@ -55,36 +51,19 @@ class GeminiResponseGenerator:
         self.classifier_prompt = GEMINI_CLASSIFIER_PROMPT
         self.system_prompt = GEMINI_SYSTEM_PROMPT
         self.medical_prompt = GEMINI_MEDICAL_PROMPT
-        self.gene_data_classifier_prompt = GENE_DATA_CLASSIFIER_PROMPT
-        self.gene_data_extractor_prompt = GENE_DATA_EXTRACTOR_PROMPT
 
-    def _classify_query(self, query: str) -> Tuple[str, float]:
+    def _classify_query(self, query: str) -> str:
         """
         Classify a query into categories:
         - "medical": Cancer-related questions
-        - "genes": Contains gene expression data
         - "clinical": General medical/clinical questions related to our topics
         - "chat": General conversation
-        Returns (classification, confidence)
+        Returns classification only (no artificial confidence)
         """
         if not query.strip():
-            return "chat", 0.0
+            return "chat"
 
-        # First check for gene data
-        try:
-            gene_check = self.model.generate_content(
-                self.gene_data_classifier_prompt.format(message=query),
-                safety_settings=self.safety_settings,
-                generation_config={"max_output_tokens": 10}
-            )
-            classification = gene_check.text.strip().lower()
-
-            if classification == "genes":
-                return "genes", 0.9
-        except Exception as e:
-            print(f"Gene classification error: {e}")
-
-        # Fall back to medical/non-medical/clinical classification
+        # Classify as medical/non-medical/clinical
         try:
             response = self.model.generate_content(
                 self.classifier_prompt.format(query=query),
@@ -93,42 +72,13 @@ class GeminiResponseGenerator:
             )
             classification = response.text.strip().lower()
             if classification in ("medical", "non-medical", "clinical"):
-                return classification, 0.8
+                return classification
         except Exception as e:
             print(f"Medical classification error: {e}")
 
         print(f"Classification is {classification}")
 
-        return "chat", 0.5  # Default to general chat
-
-    def _extract_gene_data(self, text: str) -> Optional[Dict[str, float]]:
-        """Extract structured gene data from unstructured text using Gemini."""
-        try:
-            response = self.model.generate_content(
-                self.gene_data_extractor_prompt.format(text=text),
-                safety_settings=self.safety_settings,
-                generation_config={
-                    "max_output_tokens": 1000,
-                    "temperature": 0.3,
-                }
-            )
-
-            # Add response validation
-            if not response.text:
-                raise ValueError("Empty response from model")
-                
-            # Add JSON validation
-            result = json.loads(response.text)
-            if not isinstance(result, dict):
-                raise ValueError("Response is not a JSON dictionary")
-                
-            return result
-            
-        except json.JSONDecodeError as e:
-            print(f"Failed to parse JSON: {e}\nResponse was: {response.text if 'response' in locals() else ''}")
-        except Exception as e:
-            print(f"Gene extraction failed: {e}")
-        return None
+        return "chat"  # Default to general chat
 
     def generate_response(
         self, 
@@ -139,7 +89,6 @@ class GeminiResponseGenerator:
         """
         Generate a response with support for:
         - Medical questions
-        - Gene data submissions
         - Clinical general questions
         - General conversation
         """
@@ -149,32 +98,19 @@ class GeminiResponseGenerator:
         
         query = query_data.get("query", "").strip()
 
-        # Classify and handle gene data submissions
+        # Classify and handle different types of queries
         if query:
-            classification, confidence = self._classify_query(query)
-            
-            # Handle gene data case
-            if classification == "genes" and confidence > 0.7:
-                gene_data = self._extract_gene_data(query)
-                if gene_data:
-                    query_data["gene_data"] = gene_data
-                    query_data["is_gene_submission"] = True
-                    # Store in chat history for context
-                    if chat_history is not None:
-                        chat_history.append({
-                            "role": "user",
-                            "content": f"[Submitted gene data: {', '.join(gene_data.keys())}]"
-                        })
+            classification = self._classify_query(query)
             
             # Handle non-medical questions
-            elif classification == "non-medical" and confidence > 0.7:
+            if classification == "non-medical":
                 return (
                     "I specialize in cancer diagnosis questions. Please ask about:\n"
                     "- Your test results\n- Cancer risk factors\n- Next steps\n- Screening options"
                 )
                 
             # Handle clinical questions (general medical queries about our topics)
-            elif classification == "clinical" and confidence > 0.7:
+            elif classification == "clinical":
                 # Provide a helpful response to general medical/clinical questions
                 clinical_prompt = f"""
                 {self.system_prompt}
@@ -262,29 +198,18 @@ class GeminiResponseGenerator:
         retrieved_info: Dict[str, str],
         chat_history: List[Dict[str, str]] = None
     ) -> str:
-        """Construct a structured prompt for Gemini that handles gene data submissions."""
-        # Handle gene data case specially
-        if query_data.get("is_gene_submission", False):
-            gene_data = query_data.get("gene_data", {})
-            genes_list = "\n".join([f"- {gene}: {value}" for gene, value in gene_data.items()])
-            
-            return f"""
-            {self.system_prompt}
-            
-            Analyze these gene expression values:
-            {genes_list}
-
-            Provide:
-            1. Cancer risk assessment
-            2. Key genes contributing to risk
-            3. Recommended next steps
-            """
+        """Construct a structured prompt for Gemini."""
         
-        # Original prompt building for non-gene cases
+        # Build prompt for medical/diagnostic responses
         prediction_indicator = 1 if query_data.get("summary", {}).get("positive_percentage", 0) > query_data.get("summary", {}).get("threshold_applied", 0) else 0
         prediction = "POSITIVE" if prediction_indicator else "NEGATIVE"
 
-        confidence = query_data.get("summary", {}).get("positive_percentage", 0)
+        # Use more meaningful metrics instead of misleading "confidence"
+        positive_percentage = query_data.get("summary", {}).get("positive_percentage", 0)
+        avg_probability = query_data.get("summary", {}).get("avg_positive_probability", 0)
+        high_certainty_count = query_data.get("summary", {}).get("high_certainty_count", 0)
+        total_spots = query_data.get("summary", {}).get("total_spots", 0)
+        
         severity_line = f"- Severity: {query_data.get('severity', '')}" if "severity" in query_data else ""
 
         # Extract medical context
@@ -303,13 +228,16 @@ class GeminiResponseGenerator:
                 for msg in recent_history
             )
         
-        # Format the medical prompt with the simple string format
+        # Format the medical prompt with the improved metrics
         medical_prompt = f"""
         {self.system_prompt}
         
         {self.medical_prompt.format(
             prediction=prediction,
-            confidence=confidence,
+            positive_percentage=positive_percentage,
+            avg_probability=avg_probability,
+            high_certainty_count=high_certainty_count,
+            total_spots=total_spots,
             severity_line=severity_line,
             query=query_data.get("query", "General explanation"),
             medical_context=medical_context,

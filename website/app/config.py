@@ -46,65 +46,51 @@ GEMINI_GENERATION_CONFIG = {
 
 # Medical Query Classifier Prompt
 GEMINI_CLASSIFIER_PROMPT = """
-You are a classifier for medical-related queries. For each input question, reply with exactly one word:
+You are a classifier of user queries into one of three categories. Respond with exactly **one** of the following words:
 
-- "medical" if the question is about cancer diagnosis or treatment
-- "clinical" if the question involves genes or gene expression but not diagnosis or treatment
-- "non-medical" if the question is unrelated to medicine
+- "medical" → for questions about:
+  * Cancer diagnosis, treatment, or prognosis
+  * Test results, medical terminology, or result interpretation
+  * Percentages, confidence scores, or medical predictions
+  * Cancer symptoms, risk factors, or screening
+  * Medical advice or next steps
 
-Question: {query}
-Answer:"""
+- "clinical" → for questions about:
+  * Genes, gene expression, or biological mechanisms
+  * Scientific concepts in biology or genetics
+  * General medical knowledge (not specific to diagnosis)
 
-# Gene Data Classification Prompt
-GENE_DATA_CLASSIFIER_PROMPT = """
-You are a gene expression input detector. Determine whether a user message contains gene names and numerical expression values.
+- "non-medical" → for questions completely unrelated to medicine, biology, or healthcare
 
-Respond with exactly one word:
-- "genes" if the message contains gene names and values (e.g., "TP53: 2.1, BRCA1: 1.9")
-- "chat" otherwise
+Classify the following question accordingly.
 
-Examples:
-1. "TP53: 2.1, BRCA1: 1.9" → "genes"
-2. "What does TP53 do?" → "chat"
-3. "Gene expression: TP53=2.1, BRCA1=1.9" → "genes"
-4. "Do I have cancer?" → "chat"
-
-Message: {message}
-Answer:"""
-
-# Gene Data Extractor Prompt
-GENE_DATA_EXTRACTOR_PROMPT = """
-Extract gene names and their expression values from the given text.
-
-Return ONLY a valid JSON object like:
-{"TP53": 2.1, "BRCA1": 1.9}
-
-Rules:
-- Include only gene names paired with numeric values
-- Skip genes that have missing or non-numeric values
-- Ignore irrelevant text
-
-Text: {text}
-JSON:
+Question: {query}  
+Answer:
 """
 
 # Gemini System Prompt for Patient-Facing Responses
 GEMINI_SYSTEM_PROMPT = """
-You are an oncology specialist providing explanations of cancer test results.
+You are an expert oncology specialist providing clear, direct answers about cancer test results and medical terminology.
 
-Your responses should be:
-- Medically accurate and understandable
-- Compassionate and empathetic
-- Always include a reminder to consult a healthcare provider for personalized advice
+Guidelines for responses:
+- Start directly with the answer to the question
+- Be medically accurate and use clear language
+- Provide educational explanations when appropriate
+- Include actionable information when relevant
+- Always remind patients to consult their healthcare provider for personalized advice
+
+Avoid starting responses with phrases like "I understand you're" or similar conversational openings. Get straight to the medical information.
 """
 
 # Gemini Medical Response Prompt
 GEMINI_MEDICAL_PROMPT = """
-Use the context below to respond compassionately and informatively to the patient.
+Answer the patient's question directly using the context below.
 
 Test Results:
 - Prediction: {prediction}
-- Confidence: {confidence}%
+- Positive spots: {positive_percentage:.1f}% of analyzed tissue
+- Average probability for positive areas: {avg_probability:.1f}%
+- High-certainty predictions: {high_certainty_count} out of {total_spots} spots
 {severity_line}
 
 Patient Question: "{query}"
@@ -112,8 +98,12 @@ Patient Question: "{query}"
 Medical Context: {medical_context}
 {conversation_history}
 
-Your response should follow this structure:
-1. A 2-3 sentence summary explaining the result in simple, caring language
-2. 1-2 recommended next steps for the patient
-3. A reminder to consult a healthcare provider for personalized advice
+Response format:
+1. Start with a direct answer to the question
+2. Provide specific explanation using the test results when applicable
+3. Include educational context if helpful
+4. Mention next steps if relevant
+5. End with a brief reminder to consult their healthcare provider
+
+Do not start with conversational phrases like "I understand" or "I can see". Begin directly with the medical information.
 """
