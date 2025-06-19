@@ -172,3 +172,4 @@ cython_debug/
 
 /website/data/processed
 /website/data/preprocess_images
+/test_outputs

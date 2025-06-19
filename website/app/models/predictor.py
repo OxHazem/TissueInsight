@@ -287,18 +287,18 @@ class TissueImagePreprocessor:
     """
     Class for handling tissue image preprocessing
     """
-    def __init__(self, radius=7, stride=10, tissue_threshold=0.1, 
-                 border_margin=20, black_threshold=50, black_ratio_max=0.3, gray_threshold=20):
+    def __init__(self, radius=7, stride=10, tissue_threshold=0.15, 
+                 border_margin=20, black_threshold=50, black_ratio_max=0.4, gray_threshold=20):
         """
-        Initialize the tissue preprocessor with default parameters
+        Initialize the tissue preprocessor with improved default parameters
         
         Parameters:
         radius: Radius of spots (default: 7 for 14x14 crops)
         stride: Distance between spot centers (smaller = more overlap)
-        tissue_threshold: Minimum percentage of non-white pixels to consider as tissue
+        tissue_threshold: Minimum percentage of non-background pixels to consider as tissue (increased to 0.15)
         border_margin: Number of pixels to exclude from image borders
         black_threshold: Pixel value threshold to identify black pixels
-        black_ratio_max: Maximum allowed ratio of black pixels
+        black_ratio_max: Maximum allowed ratio of black pixels (increased to 0.4)
         gray_threshold: Threshold for gray color exclusion (difference from average gray color)
         """
         self.radius = radius
@@ -312,7 +312,7 @@ class TissueImagePreprocessor:
     
     def contains_tissue(self, crop_array):
         """
-        Determine if a cropped array contains tissue based on pixel values
+        Improved tissue detection that adapts to different image backgrounds
         
         Parameters:
         crop_array: Numpy array of the cropped image
@@ -325,16 +325,42 @@ class TissueImagePreprocessor:
         else:
             gray = crop_array
         
-        black_pixels = np.sum(gray < self.black_threshold)
-        black_ratio = black_pixels / gray.size
-        
-        if black_ratio > self.black_ratio_max:
-            return False
-        
-        tissue_pixels = np.sum((gray < 230) & (gray > self.black_threshold))
         total_pixels = gray.size
         
-        return (tissue_pixels / total_pixels) > self.tissue_threshold
+        # 1. Calculate adaptive background threshold using percentiles
+        # Instead of assuming white=230, find the actual background
+        background_threshold = np.percentile(gray, 85)  # Top 15% brightest pixels as background
+        background_threshold = max(background_threshold, 180)  # Ensure minimum threshold
+        
+        # 2. More lenient black pixel check
+        black_pixels = np.sum(gray < self.black_threshold)
+        black_ratio = black_pixels / total_pixels
+        
+        # Allow more black pixels (up to 50% instead of 30%)
+        if black_ratio > 0.5:
+            return False
+        
+        # 3. Calculate tissue pixels using adaptive threshold
+        tissue_pixels = np.sum((gray < background_threshold) & (gray > self.black_threshold))
+        tissue_ratio = tissue_pixels / total_pixels
+        
+        # 4. Add texture/variance check - tissue should have structure
+        variance = np.var(gray)
+        has_texture = variance > 100  # Tissue should have some texture variation
+        
+        # 5. Check mean intensity - avoid completely uniform regions
+        mean_intensity = np.mean(gray)
+        reasonable_intensity = 30 < mean_intensity < 220
+        
+        # 6. Edge detection for tissue boundaries
+        edges = cv2.Canny(gray, 50, 150)
+        edge_ratio = np.sum(edges > 0) / total_pixels
+        has_structure = edge_ratio > 0.05  # At least 5% edge pixels
+        
+        # Combined decision with multiple criteria
+        sufficient_tissue = tissue_ratio > max(self.tissue_threshold, 0.1)
+        
+        return (sufficient_tissue and has_texture and reasonable_intensity and has_structure)
     
     def exclude_circle_colors(self, crop_array):
         """

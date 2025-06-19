@@ -30,7 +30,7 @@ export default function Navbar() {
               alt="GeneGuard Logo"
               width={200}
               height={240}
-              className="h-16 w-auto object-contain"  // h-16 = 4rem = 64px
+              className="h-24 w-auto object-contain"  // h-16 = 4rem = 64px
               priority
             />
           </Link>
