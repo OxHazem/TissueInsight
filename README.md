@@ -15,22 +15,70 @@ TissueInsight is an end-to-end pipeline for **spatial transcriptomics** analysis
 - **Web Application** – FastAPI backend with a modern frontend serving spot-level predictions, interactive tissue-image overlays, and a RAG-powered chatbot for gene-function queries.
 - **Reproducibility** – Docker support, pinned dependencies, and modular design for easy deployment and extension.
 
-## Architecture
+## System Architecture
 
+```mermaid
+flowchart LR
+    A[Visium Data Source<br/>Hugging Face] --> B[Data Download]
+    B --> C[Image Preprocessing<br/>OpenCV, PIL]
+    B --> D[Gene Expression<br/>Scanpy, pandas]
+    C --> E[Tissue Spot Detection<br/>Adaptive Thresholds]
+    D --> F[Feature Engineering<br/>Normalization, Scaling]
+    E --> G[Histology CNN<br/>TensorFlow/Keras]
+    F --> H[Gene-Expression Model<br/>LightGBM / XGBoost]
+    G --> I[Prediction Service]
+    H --> I
+    I --> J[Visualization Layer<br/>Matplotlib, Plotly]
+    I --> K[Web Application<br/>FastAPI + Frontend]
+    K --> L[RAG Chatbot<br/>FAISS + Transformers]
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────────┐
-│   Data Source   │───▶│  Preprocessing   │───▶│   ML / DL Models    │
-│  (Visium H&E)   │    │  (OpenCV, Scanpy)│    │ (LightGBM, CNN)     │
-└─────────────────┘    └──────────────────┘    └─────────────────────┘
-                                                        │
-                          ┌─────────────────────────────┘
-                          ▼
-                  ┌───────────────────┐
-                  │  Visualization    │
-                  │  & Web App        │
-                  │ (FastAPI + RAG)   │
-                  └───────────────────┘
+
+## Pipeline Workflow
+
+```mermaid
+graph TB
+    subgraph Data Acquisition
+        A1[download_data.ipynb]
+        A2[STimage-1K4M Dataset]
+    end
+    subgraph Preprocessing
+        B1[ImageProcessing.ipynb]
+        B2[GeneProcessing.ipynb]
+    end
+    subgraph Modeling
+        C1[LightGBM Classifier]
+        C2[CNN Classifier]
+        C3[Scaler + Feature Alignment]
+    end
+    subgraph Serving
+        D1[FastAPI Backend]
+        D2[Interactive Frontend]
+        D3[RAG Knowledge Base]
+    end
+    A2 --> A1
+    A1 --> B1
+    A1 --> B2
+    B1 --> C2
+    B2 --> C3
+    C3 --> C1
+    C1 --> D1
+    C2 --> D1
+    D1 --> D2
+    D1 --> D3
 ```
+
+## Screenshots
+
+> *Place your screenshots in a `screenshots/` folder and update the paths below.*
+
+### Web Application – Prediction Overlay
+![Prediction Overlay](screenshots/prediction_overlay.png)
+
+### Web Application – RAG Chatbot
+![RAG Chatbot](screenshots/rag_chatbot.png)
+
+### Dashboard – Gene Expression Heatmap
+![Gene Heatmap](screenshots/gene_heatmap.png)
 
 ## Project Structure
 
